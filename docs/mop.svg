@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -160 100 256">
+<style>
+.eye{transform-box:fill-box;transform-origin:center;animation:b 4.6s infinite}
+@keyframes b{0%,95%,100%{transform:none}97.5%{transform:scaleY(.1)}}
+@media(prefers-reduced-motion:reduce){.eye{animation:none}}
+</style>
+<g transform="rotate(7 50 55)" stroke-linecap="round" fill="none">
+<path d="M50-190V30" stroke="#f2b263" stroke-width="8"/>
+<g stroke-width="13.4">
+<path d="M40.8 38C18.6 41 17 56 17 70M59.2 38C81.4 41 83 56 83 71" stroke="#fff"/>
+<path d="M43.8 38C29.1 41 28 56 28 79M56.2 38C70.9 41 72 56 72 81" stroke="#ddf5ee"/>
+<path d="M46.9 38C39.6 41 39 56 39 76M53.1 38C60.5 41 61 56 61 77" stroke="#fff"/>
+<path d="M50 38V83" stroke="#ddf5ee"/>
+</g>
+<rect x="34.5" y="24" width="31" height="13.5" rx="6.75" fill="#0b4f45"/>
+<g fill="#ff9e8f" opacity=".75"><ellipse cx="30" cy="67.5" rx="4.2" ry="2.4"/><ellipse cx="70" cy="67.5" rx="4.2" ry="2.4"/></g>
+<g class="eye"><ellipse cx="38.5" cy="58" rx="5.2" ry="6.6" fill="#0d2f2a"/><circle cx="40.2" cy="55.5" r="1.9" fill="#fff"/></g>
+<g class="eye"><ellipse cx="61.5" cy="58" rx="5.2" ry="6.6" fill="#0d2f2a"/><circle cx="63.2" cy="55.5" r="1.9" fill="#fff"/></g>
+<path d="M45.2 65.4Q50 69.8 54.8 65.4" stroke="#0d2f2a" stroke-width="2.7"/>
+</g>
+</svg>

@@ -109,20 +109,25 @@ const scenes = {
     ts = 1.1 + off * .15; ta = .03 + off * .011; tw = (load + l) % 5 === 0 ? 1 : 0;
   },
   mark(i, t) {
-    const box = small ? Math.min(W * .7, H * .4) : Math.min(W * .36, H * .66), k = order[i]; if (k > N * .8) return quiet(i, .12 * text());
-    const c = k % 38, big = [0, 4, 5, 6, 8, 9, 10, 12, 14, 15, 19, 20, 24], dim = [1, 2, 3, 7, 11, 13, 16, 17, 18, 21, 22, 23], solid = c < 26, n = solid ? big[c % 13] : dim[c - 26], step = box / 5;
-    const cx = (small ? W / 2 : W * .75) - step * 2 + (n % 5) * step, cy = (small ? markAt + box / 2 : H / 2 + 14) - step * 2 + (n / 5 | 0) * step;
-    const breathe = 1 + .05 * Math.sin(t * 1.6 - n * .7), rad = Math.sqrt(r1[i]) * step * (solid ? .42 : .2) * breathe, a = r2[i] * 6.283 + t * (solid ? .22 : -.3);
-    tx = cx + Math.cos(a) * rad; ty = cy + Math.sin(a) * rad; ts = 1.8 + r3[i] * 1.4; ta = solid ? .85 : .4; tw = 0;
+    // The mop comes in from the right. Dots line up as the wave passes, and make room for the mop.
+    cell(i);
+    const front = still ? -200 : W * (1.1 - since * .85), m = ease(clamp((front - tx) / 160)), a = r1[i] * 6.28 + t * (.25 + r2[i] * .5), far = 14 + r3[i] * r3[i] * 130;
+    const ring = Math.exp(-(((tx - front - 40) / 55) ** 2)), swell = Math.sin(tx * .006 + ty * .009 - t * 1.4) * .5 + .5;
+    tx += Math.cos(a) * far * m; ty += Math.sin(a * 1.3) * far * m;
+    const dx = tx - stand.x, dy = ty - stand.y, d = Math.hypot(dx, dy) || 1, push = Math.exp(-((d / stand.r) ** 2));
+    tx += dx / d * push * stand.r * .45; ty += dy / d * push * stand.r * .45;
+    ts = 1.5 + 1.5 * swell + ring * 2.5 + push; ta = (.26 + .45 * swell + ring * .5 + push * .3) * (small ? clamp((ty - stand.y + stand.r * 3.4) / 90, .3, 1) : text()); tw = 0;
   },
 };
 
 // ---- motion
-let markAt = 0, scene = 'mess', since = 0, last = 0, clock = 0, burst = 0;
+const stand = { x: 0, y: 0, r: 1 };
+let scene = 'mess', since = 0, last = 0, clock = 0, burst = 0;
 function step(now) {
   const dt = Math.min(.034, (now - last) / 1000 || .016); last = now; if (!still) clock += dt;
   wave.r += dt * 1250; for (let c = 0; c < 3; c++) tone[c] += (toneTo[c] - tone[c]) * (still ? 1 : 1 - Math.exp(-dt * 3));
   since += dt;
+  if (scene === 'mark') locate();
   const form = scenes[scene], fast = scene === 'mess' || since > 1.6;
   for (let i = 0, o = 0; i < N; i++) {
     form(i, clock);
@@ -146,14 +151,19 @@ const wake = () => { if (!frame && gl) frame = requestAnimationFrame(loop); };
 function explode(x, y, force = 1) { if (still) return; for (let i = 0; i < N; i++) { const dx = px[i] - x, dy = py[i] - y, q = Math.hypot(dx, dy) + 20, f = force * 90000 / (q + 120); vx[i] += dx / q * f; vy[i] += dy / q * f; } }
 
 // ---- scrolling
-const sections = $$('[data-scene]'), finds = $('#finds'), kinds = $$('#kinds li'), images = $$('section img');
+const sections = $$('[data-scene]'), finds = $('#finds'), kinds = $$('#kinds li'), images = $$('.limits img, .agents img'), mop = $('.stand');
+const play = el => { el.classList.remove('go'); void el.offsetWidth; if (!still) el.classList.add('go'); };
+function locate() {
+  // Measured without the slide, so the dots know where the mop will stop.
+  let top = -scrollY, x = 0; for (let e = mop; e; e = e.offsetParent) { top += e.offsetTop; x += e.offsetLeft; }
+  Object.assign(stand, { x: x + mop.offsetWidth / 2, y: top + mop.offsetHeight * .84, r: mop.offsetHeight * .23 });
+}
 function place() {
-  markAt = $('.install .fine').getBoundingClientRect().bottom + 28;
   const at = innerHeight * .55; let now = sections[0];
   for (const s of sections) if (s.getBoundingClientRect().top <= at) now = s;
   const r = finds.getBoundingClientRect(), k = clamp(Math.floor(-r.top / (r.height - innerHeight) * kinds.length), 0, kinds.length - 1);
   if (k !== kind || !$('#kinds .on')) { kind = k; since = .25; kinds.forEach((li, i) => { li.classList.toggle('on', i === k); $('button', li).setAttribute('aria-expanded', i === k); }); }
-  if (now.dataset.scene !== scene) { scene = now.dataset.scene; since = 0; toneTo = scene === 'mess' ? tones[mood()] : tones.good; paint(); }
+  if (now.dataset.scene !== scene) { scene = now.dataset.scene; since = 0; toneTo = scene === 'mess' ? tones[mood()] : tones.good; paint(); if (scene === 'mark') play(mop); }
   if (!still) for (const im of images) { const b = im.parentElement.getBoundingClientRect(), u = clamp((b.top + 200) / innerHeight, 0, 1); im.style.transform = `perspective(1600px) rotateX(${(u * 16).toFixed(2)}deg) scale(${(1 - u * .07).toFixed(3)})`; } else images.forEach(im => im.style.transform = '');
   wake();
 }
@@ -175,7 +185,7 @@ const jobs = $$('#jobs li');
 jobs.forEach(li => $('button', li).addEventListener('click', e => {
   if (li.classList.contains('gone')) return;
   const b = e.currentTarget.getBoundingClientRect(); before = mess; done++; mess = levels[done].d; wave = { x: b.left + b.width / 2, y: b.top + b.height / 2, r: still ? 1e5 : 0 };
-  li.classList.add('gone'); show(); wake();
+  li.classList.add('gone'); show(); play($('.sweep')); wake();
   setTimeout(() => { li.hidden = true; li.style.display = 'none'; const left = jobs.find(j => !j.hidden); if (left) $('button', left).focus({ preventScroll: true }); else { $('#clear').hidden = false; $('#again').focus({ preventScroll: true }); } }, still ? 0 : 380);
   $('#say').textContent = `Stopped. The score is ${levels[done].s}.`;
 }));

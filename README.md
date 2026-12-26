@@ -7,7 +7,7 @@
 
 [See it move](https://serializer.github.io/moppy/) · [Install](#install) · [Use it from an agent](#use-it-from-a-coding-agent)
 
-<img src="docs/shots/cleanup.webp" width="408" alt="Moppy's panel. Idle Gradle is stopped, the dots line up and the score rises from 71 to 92.">
+<img src="docs/shots/cleanup.webp" width="408" alt="Moppy's panel. Idle Gradle is stopped, a mop sweeps across, the dots line up behind it and the score rises from 71 to 92.">
 </div>
 
 An app you opened on Monday. Tabs from last week. A dev server, a simulator or a build tool nobody is using. Moppy sits in your menu bar, checks every five minutes, and tells you when something needs you.
@@ -25,7 +25,7 @@ A Mac can't tell whether another program has failed. So Moppy looks for evidence
 
 The menu bar shows a score out of 100 for how strained your Mac is. Swap, heat and leftovers that are still running lower it. So do macOS's memory warnings, CPU and GPU use, but only as five-minute averages, so a quick build doesn't. Things that only take up disk space don't count.
 
-The dots show the same thing. They line up when your Mac is calm, and drift apart as the score drops.
+The dots show the same thing. They line up when your Mac is calm, and drift apart as the score drops. The mop in the menu bar shows it too: its eyes are open when things are good, half closed when they're fair, and worried when your Mac is strained.
 
 Open the panel for live memory, CPU, GPU and network use, with the busiest app for each where macOS reports it.
 

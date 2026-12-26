@@ -22,7 +22,7 @@
 <canvas id="dots" aria-hidden="true"></canvas>
 
 <header class="bar">
-  <a class="brand" href="#top"><svg viewBox="0 0 50 50" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="5" r="4.3"/><circle cx="45" cy="5" r="4.3"/><circle cx="5" cy="15" r="4.3"/><circle cx="15" cy="15" r="4.3"/><circle cx="35" cy="15" r="4.3"/><circle cx="45" cy="15" r="4.3"/><circle cx="5" cy="25" r="4.3"/><circle cx="25" cy="25" r="4.3"/><circle cx="45" cy="25" r="4.3"/><circle cx="5" cy="35" r="4.3"/><circle cx="45" cy="35" r="4.3"/><circle cx="5" cy="45" r="4.3"/><circle cx="45" cy="45" r="4.3"/></g></svg>Moppy</a>
+  <a class="brand" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><mask id="eyes"><path fill="#fff" d="M0 0h100v100H0z"/><ellipse cx="36" cy="59.5" rx="7" ry="8.5"/><ellipse cx="64" cy="59.5" rx="7" ry="8.5"/></mask><g mask="url(#eyes)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="14.5"><path stroke-width="10" d="M50 5v23"/><path d="M39.9 34C15.8 37 14 52 14 78M60.1 34C84.2 37 86 52 86 78M43.3 34C27.2 37 26 52 26 88M56.7 34C72.8 37 74 52 74 88M46.6 34C38.6 37 38 52 38 84M53.4 34C61.4 37 62 52 62 84M50 34V92"/></g></svg>Moppy</a>
   <nav aria-label="Main">
     <a href="#finds">What it finds</a><a href="#agents">Agents</a><a href="#automations">Automations</a>
     <a href="https://github.com/serializer/moppy">GitHub</a>
@@ -40,6 +40,7 @@
       <p class="fine">For macOS 14 or later</p>
     </div>
     <div class="panel" id="panel" role="group" aria-label="A working example of Moppy's panel">
+      <div class="sweep" aria-hidden="true"><img src="mop.svg" alt=""></div>
       <div class="score"><output id="score">34</output><div><b id="label">Strained</b><span id="reason">Memory is running out.</span></div></div>
       <dl><div><dt>Memory</dt><dd id="mem">87%</dd><dd class="meter"><i id="memBar"></i></dd></div><div><dt>Swap</dt><dd id="swap">4.9 GB</dd><dd class="meter"><i id="swapBar"></i></dd></div></dl>
       <ul id="jobs">
@@ -126,6 +127,7 @@
       <div class="code"><code id="cmd">brew install serializer/tap/moppy
 moppy</code><button type="button" class="btn small" data-copy="cmd">Copy commands</button></div>
       <p class="fine">Moppy sends nothing about your Mac anywhere. With the optional disk cleaner Mole installed, it asks Homebrew once a day for the newest version.</p></div>
+    <div class="stand" aria-hidden="true"><img src="mop.svg" alt=""></div>
   </div>
 </section>
 </main>
