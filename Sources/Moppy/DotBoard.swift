@@ -12,9 +12,12 @@ enum Board: Equatable {
     case field(Double)
     /// Loads travelling along one belt for each automation.
     case belts(Int)
+    /// Moppy's M, with light passing over it.
+    case letter
 
     private static let shut = ["..#####..", ".#.....#.", ".#.....#.", "#########", "#########", "####.####", "####.####", "#########", "#########"]
     private static let ajar = ["..#####..", ".#.....#.", ".#.......", "#########", "#########", "####.####", "####.####", "#########", "#########"]
+    private static let m = ["##.....##", "###...###", "####.####", "##.###.##", "##..#..##", "##.....##", "##.....##", "##.....##", "##.....##"]
     private static let chevron = ["#....", ".#...", "..#..", "...#.", "..#..", ".#...", "#...."]
 
     private static func noise(_ i: Int, _ j: Int) -> Double { let v = sin(Double(i * 127 + j * 311)) * 43758.5453; return v - v.rounded(.down) }
@@ -60,6 +63,8 @@ enum Board: Equatable {
             guard y >= height / 2 - 1, y <= height / 2 else { return 0 }
             let speed = 5 + Double(lane) * 1.7, spot = (Double(i) - t * speed - Double(lane) * 7).truncatingRemainder(dividingBy: 13), at = spot < 0 ? spot + 13 : spot
             return count == 0 ? 0.12 : at < 5 ? 0.45 + 0.55 * (at / 5) : 0.06
+        case .letter:
+            return Self.picture(Self.m, i, j, columns, rows) * (0.62 + 0.38 * max(0, sin(t * 1.8 - Double(i + j) * 0.28)))
         case .field(let disorder):
             let wave = sin(Double(i) * 0.33 + Double(j) * 0.25 - t * 2.1) * 0.65 + sin(Double(i) * 0.2 - Double(j) * 0.55 + t * 1.3) * 0.35
             return max(0, 0.38 + 0.36 * wave - (Self.noise(i, j) < disorder ? 0.35 : 0))
@@ -97,7 +102,7 @@ private final class BoardMotion: ObservableObject {
 
 extension Board {
     var kind: Int {
-        switch self { case .radar: 0; case .bars: 1; case .lines: 2; case .lock(let o): o ? 3 : 4; case .prompt: 5; case .pulse: 6; case .field: 7; case .belts: 8 }
+        switch self { case .radar: 0; case .bars: 1; case .lines: 2; case .lock(let o): o ? 3 : 4; case .prompt: 5; case .pulse: 6; case .field: 7; case .belts: 8; case .letter: 9 }
     }
 }
 

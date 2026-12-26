@@ -42,4 +42,14 @@ final class RuleBookTests: XCTestCase {
         XCTAssertTrue(isNewer("1.10.0", than: "1.9.9")); XCTAssertFalse(isNewer("1.9", than: "1.9.0"))
         XCTAssertFalse(isNewer("1.78.0", than: "1.78.0_1")); XCTAssertTrue(isNewer("2", than: "1.9"))
     }
+
+    func testRememberedMatchesAgreeWithTheRulesAndAreFast() {
+        var procs = System.processes()
+        procs += [Proc(pid: 1, age: 1, command: "/x/java -jar A-SERVER.jar", path: "/x/java"), Proc(pid: 2, age: 1, command: "/bin/sh -c A-server.jar", path: "/bin/sh")]
+        for p in procs { XCTAssertEqual(RuleBook.names(for: p), Set(RuleBook.all.filter { $0.matches(p) }.map(\.name))) }
+        XCTAssertEqual(procs[procs.count - 2].helper?.name, "Bazel", "case doesn't matter"); XCTAssertNil(procs.last?.helper)
+        var s = Snapshot(); s.procs = procs
+        let start = Date(); _ = evaluate(s)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
+    }
 }

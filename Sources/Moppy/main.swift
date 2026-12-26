@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
     var item: NSStatusItem!
     var panel: FloatingPanel!
+    private var host: NSView!
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -65,14 +66,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         host.sizingOptions = []
         panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: PanelView.width + 2 * PanelView.margin, height: 600),
                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.contentView = host
+        let box = NSView()
+        box.wantsLayer = true
+        host.wantsLayer = true
+        host.autoresizingMask = [.width, .height]
+        host.frame = box.bounds
+        box.addSubview(host)
+        panel.contentView = box
+        self.host = host
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false // the panel draws its own, so it can animate
         panel.hidesOnDeactivate = false
-        model.onOpen = { [weak self] in if UserDefaults.standard.bool(forKey: "welcomed") { self?.show() } }
+        model.onOpen = { [weak self] in if UserDefaults.standard.bool(forKey: "welcomed") { self?.show(byItself: true) } }
         model.onDot = { [weak self] on in
             self?.item.button?.image = on ? Mark.menuBarDot : Mark.menuBar
             self?.item.button?.setAccessibilityLabel(on ? "Moppy, something new" : "Moppy")
@@ -135,21 +143,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func toggle() { model.shown ? hide() : show() }
 
     func hide() {
+        guard model.shown else { return }
         model.shown = false
         model.watching = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
-            if !model.shown { panel.orderOut(nil) }
+        clicks.forEach(NSEvent.removeMonitor)
+        clicks = []
+        move(in: false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [self] in
+            if !model.shown { panel.orderOut(nil); host.layer?.removeAllAnimations() }
         }
     }
 
     /// Appears on the screen you're using, above full-screen apps, without taking focus.
-    func show() {
+    func show(byItself: Bool = false) {
         screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         place(height: panel.frame.height)
-        panel.orderFrontRegardless()
+        guard !model.shown else { panel.orderFrontRegardless(); return }
         model.shown = true
-        model.watching = true
-        model.markSeen()
+        watchClicks(after: byItself ? 2 : 0)
+        move(in: true)
+        panel.orderFrontRegardless()
+        // Looking at everything takes work, so it waits until the panel has opened.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            guard model.shown else { return }
+            model.watching = true
+            model.markSeen()
+        }
+    }
+
+    private var clicks: [Any] = []
+
+    /// A click anywhere else closes the panel. If it opened by itself, clicks you were already making don't count for a moment.
+    private func watchClicks(after wait: TimeInterval) {
+        let from = Date().addingTimeInterval(wait), kinds: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        // The menu bar icon opens and closes the panel itself.
+        func outside() -> Bool { model.closesOutside && Date() >= from && !(item.button?.window?.frame.contains(NSEvent.mouseLocation) ?? false) }
+        clicks = [
+            NSEvent.addGlobalMonitorForEvents(matching: kinds) { [weak self] _ in MainActor.assumeIsolated { if outside() { self?.hide() } } },
+            NSEvent.addLocalMonitorForEvents(matching: kinds) { [weak self] e in
+                MainActor.assumeIsolated { if let self, e.window != nil, e.window !== self.panel, e.window?.level != .popUpMenu, outside() { self.hide() } }
+                return e
+            },
+        ].compactMap { $0 }
+    }
+
+    /// Opens or closes the panel from its top right corner. Core Animation runs this outside the app,
+    /// so new readings arriving halfway can't cut it short, as they did when SwiftUI ran it.
+    private func move(in opening: Bool) {
+        guard let layer = host.layer else { return }
+        layer.removeAllAnimations()
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = opening ? 0 : 1; fade.toValue = opening ? 1 : 0
+        fade.duration = opening ? 0.2 : 0.15
+        fade.timingFunction = CAMediaTimingFunction(name: opening ? .easeOut : .easeIn)
+        fade.fillMode = .both; fade.isRemovedOnCompletion = opening
+        layer.add(fade, forKey: "fade")
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let size = layer.bounds.size, right = size.width - PanelView.margin, top = layer.isGeometryFlipped || host.isFlipped ? PanelView.margin : size.height - PanelView.margin
+        var small = CATransform3DMakeTranslation(right, top, 0)
+        small = CATransform3DScale(small, 0.94, 0.94, 1)
+        small = CATransform3DTranslate(small, -right, -top, 0)
+        let grow: CABasicAnimation
+        if opening {
+            let spring = CASpringAnimation(perceptualDuration: 0.4, bounce: 0.15)
+            spring.duration = spring.settlingDuration
+            grow = spring
+        } else {
+            grow = CABasicAnimation()
+            grow.duration = 0.15; grow.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        }
+        grow.keyPath = "transform"
+        grow.fromValue = opening ? small : CATransform3DIdentity; grow.toValue = opening ? CATransform3DIdentity : small
+        grow.fillMode = .both; grow.isRemovedOnCompletion = opening
+        layer.add(grow, forKey: "grow")
     }
 
     /// True while a full-screen app is on the main screen: it fills the screen and the menu bar is gone.
@@ -181,6 +247,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let width = panel.frame.width, inset = 12 - PanelView.margin
         panel.setFrame(NSRect(x: area.maxX - width - inset, y: area.maxY - height - inset, width: width, height: height), display: true)
     }
+}
+
+// One copy at a time, even if there are two on this Mac. The one that's running shows itself instead.
+if let id = Bundle.main.bundleIdentifier,
+   let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { $0.processIdentifier != getpid() }), let url = other.bundleURL {
+    let open = Process()
+    open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    open.arguments = [url.path]
+    try? open.run()
+    open.waitUntilExit()
+    exit(0)
 }
 
 let app = NSApplication.shared

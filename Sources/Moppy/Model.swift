@@ -52,6 +52,9 @@ final class Model: ObservableObject {
     @Published var popupMode = UserDefaults.standard.string(forKey: "popup").flatMap(PopupMode.init) ?? .matters {
         didSet { UserDefaults.standard.set(popupMode.rawValue, forKey: "popup") }
     }
+    @Published var closesOutside = UserDefaults.standard.object(forKey: "closesOutside") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(closesOutside, forKey: "closesOutside") }
+    }
     private var popup = Popup(seen: UserDefaults.standard.dictionary(forKey: "popupSeen") as? [String: Date] ?? [:])
 
     /// Everything on show counts as seen, so it won't open the panel again.
@@ -75,6 +78,8 @@ final class Model: ObservableObject {
     private var leaks = LeakTracker()
     private var dockerTracker = DockerTracker()
     private var scanning = false
+    /// Set when something changes during a look, so the change isn't missed.
+    private var scanAgain = false
     private var scanned = Date.distantPast
     /// Starts a new look if the last one is old. True if one is under way.
     private func refresh() -> Bool {
@@ -323,7 +328,7 @@ final class Model: ObservableObject {
     }
 
     func scan() {
-        guard !scanning else { return }
+        guard !scanning else { scanAgain = true; return }
         scanning = true
         checkWorktrees()
         checkUpdates()
@@ -356,8 +361,6 @@ final class Model: ObservableObject {
             s.kept = kept
             s.origins = originTracker.update(s.procs)
             origins = s.origins
-            work = agentWork(s)
-            runningTools = Set(RuleBook.all.filter { r in s.procs.contains { r.matches($0) } }.map(\.name))
             s.idleApps = idleApps(s.procs)
             s.worktrees = worktrees
             chromeBlocked = watchesTabs && tabs == nil && s.procs.contains(where: \.isChrome)
@@ -375,16 +378,24 @@ final class Model: ObservableObject {
             s.busy = busy
             s.upload = upload ?? 0
             s.uploader = reading.topNetwork
+            // Comparing everything with the rules takes a while, so it's kept away from the thread that draws.
+            let ready = s
+            let (found, sessions, tools) = await Task.detached {
+                (evaluate(ready), agentWork(ready), ready.procs.reduce(into: Set<String>()) { $0.formUnion(RuleBook.names(for: $1)) })
+            }.value
+            work = sessions
+            runningTools = tools
             scanning = false
             scanned = Date()
-            apply(s)
+            apply(ready, found)
             checkDisk()
+            if scanAgain { scanAgain = false; scan() }
         }
     }
 
-    private func apply(_ s: Snapshot) {
+    private func apply(_ s: Snapshot, _ found: [Finding]) {
         let snoozed = UserDefaults.standard.dictionary(forKey: "snoozed") as? [String: Date] ?? [:]
-        let all = evaluate(s).filter { isOn(Feature.of($0)) }
+        let all = found.filter { isOn(Feature.of($0)) }
         if automatic {
             for f in all where f.automatic { perform(f) }
         }

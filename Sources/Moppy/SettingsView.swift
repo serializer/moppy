@@ -2,7 +2,7 @@ import SwiftUI
 import MoppyCore
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case overview = "Overview", features = "Features", automations = "Automations", agents = "Agents", rules = "Rules", storage = "Storage", access = "Access", activity = "Activity"
+    case overview = "Overview", features = "Features", automations = "Automations", agents = "Agents", rules = "Rules", storage = "Storage", access = "Access", activity = "Activity", about = "About"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -14,6 +14,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .storage: "internaldrive"
         case .access: "lock.open"
         case .activity: "clock"
+        case .about: "info.circle"
         }
     }
     var number: Int { Self.allCases.firstIndex(of: self)! }
@@ -114,6 +115,7 @@ struct SettingsView: View {
         case .storage: return "\(size(drawsImage ? 228_000_000_000 : System.freeSpace())) free on this Mac."
         case .access: return "These are optional. Everything else works without them."
         case .activity: return model.log.isEmpty ? "Cleanups appear here." : "What Moppy has done. Most things can be undone for an hour."
+        case .about: return "The Mac app that quits what you forgot."
         }
     }
 
@@ -129,6 +131,7 @@ struct SettingsView: View {
             return .bars(model.caches.prefix(8).map { Double($0.size) / most })
         case .access: return .lock(open: model.projectsFolder != nil && model.watchesTabs && !model.chromeBlocked)
         case .activity: return .pulse(model.history.map(\.cpu))
+        case .about: return .letter
         }
     }
 
@@ -143,6 +146,7 @@ struct SettingsView: View {
             case .access: AccessList(model: model)
             case .agents: WorkList(model: model); AgentList(model: model).padding(.top, 24)
             case .activity: ActivityList(model: model)
+            case .about: AboutList()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 32).padding(.top, 6).padding(.bottom, 32)
@@ -599,6 +603,9 @@ struct AccessList: View {
             }
             .menuStyle(.button).menuIndicator(.hidden).buttonStyle(PillStyle(kind: .quiet)).fixedSize()
             .accessibilityLabel("Open over other windows, \(model.popupMode.title)")
+        }
+        Row(symbol: "cursorarrow.click", title: "Close when you click outside", detail: model.closesOutside ? "The panel closes when you click anywhere else." : "The panel stays open until you close it.") {
+            Toggle("Close when you click outside", isOn: $model.closesOutside).toggleStyle(SwitchStyle(showsLabel: false))
         }
         Row(symbol: "power", title: "Open at login", detail: "Keeps the score and cleanup running after a restart.") {
             Toggle("Open at login", isOn: Binding(get: { model.atLogin }, set: { model.setLogin($0) })).toggleStyle(SwitchStyle(showsLabel: false))

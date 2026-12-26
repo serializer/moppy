@@ -41,10 +41,6 @@ struct PanelView: View {
         .animation(.easeInOut(duration: 0.6), value: tone)
         .padding(Self.margin)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { resized($0) }
-        .scaleEffect(model.shown || still ? 1 : 0.94, anchor: .topTrailing)
-        .offset(y: model.shown || still ? 0 : -10)
-        .opacity(model.shown ? 1 : 0)
-        .animation(model.shown ? spring : .easeIn(duration: 0.16), value: model.shown)
         .onExitCommand(perform: close)
     }
 

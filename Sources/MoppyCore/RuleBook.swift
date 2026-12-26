@@ -25,7 +25,7 @@ public struct ToolRule: Codable, Identifiable, Equatable {
         if p.isShell { return false }
         if let programs { return programs.contains(p.label) || programs.contains(p.program) }
         guard contains != nil || starts != nil || ends != nil || program != nil else { return false }
-        return (contains ?? []).allSatisfy { p.command.range(of: $0, options: .caseInsensitive) != nil }
+        return (contains ?? []).allSatisfy { word in p.command.withCString { strcasestr($0, word) != nil } }
             && (starts.map(p.command.hasPrefix) ?? true) && (ends.map(p.command.hasSuffix) ?? true) && (program.map { p.program == $0 } ?? true)
     }
 }
@@ -33,6 +33,20 @@ public struct ToolRule: Codable, Identifiable, Equatable {
 public enum RuleBook {
     public static let all: [ToolRule] = (try? JSONDecoder().decode([ToolRule].self, from: Data(PackageResources.rules_json))) ?? []
     static let helpers = all.filter { $0.kind == .helper }
+
+    private static let lock = NSLock()
+    private static var known: [String: Set<String>] = [:]
+
+    /// The built-in rules a process matches. Most processes are the same from one look to the next, so the answer is remembered.
+    public static func names(for p: Proc) -> Set<String> {
+        let key = p.path + "\0" + p.command
+        lock.lock(); defer { lock.unlock() }
+        if let names = known[key] { return names }
+        if known.count > 5000 { known = [:] }
+        let names = Set(all.filter { $0.matches(p) }.map(\.name))
+        known[key] = names
+        return names
+    }
 }
 
 extension Proc {
@@ -41,15 +55,19 @@ extension Proc {
     /// A shell or search whose text mentions a tool isn't that tool.
     var isShell: Bool { ["sh", "bash", "zsh", "fish", "grep", "rg", "pgrep", "tail", "less", "vim"].contains(program) }
 
-    var helper: ToolRule? { isShell ? nil : RuleBook.helpers.first { $0.matches(self) } }
+    var helper: ToolRule? {
+        let names = RuleBook.names(for: self)
+        return names.isEmpty ? nil : RuleBook.helpers.first { names.contains($0.name) }
+    }
 }
 
 /// Findings that come from the rule book.
 func toolFindings(_ s: Snapshot, building: Bool) -> [Finding] {
     var out: [Finding] = []
+    let known = s.procs.map { (proc: $0, names: RuleBook.names(for: $0), helper: $0.helper?.name) }.filter { !$0.names.isEmpty }
     for rule in RuleBook.all {
         let why = rule.source.map { Link(title: "Why?", url: $0) }
-        let running = s.procs.filter { rule.kind == .helper ? $0.helper?.name == rule.name : rule.kind == .builtin ? $0.isGradleDaemon && rule.matches($0) : rule.matches($0) }
+        let running = known.filter { rule.kind == .helper ? $0.helper == rule.name : $0.names.contains(rule.name) && (rule.kind != .builtin || $0.proc.isGradleDaemon) }.map(\.proc)
 
         if let m = rule.many {
             let n = m.by == "program" ? Set(running.map(\.path)).count : running.count
