@@ -8,12 +8,14 @@ public struct Reading: Equatable {
     /// 1 is normal, 2 is a warning, 4 is critical, as macOS reports it.
     public var pressure = 1
     public var hot = false
+    public var at = Date(timeIntervalSince1970: 0)
     public var topCPU: String?, topMemory: String?, topNetwork: String?
     public init() {}
 }
 
 public struct Health: Equatable {
     public var score: Int, label: String, reason: String
+    public init(score: Int, label: String, reason: String) { self.score = score; self.label = label; self.reason = reason }
 }
 
 /// Scores strain, not activity: a short burst of work costs nothing, so `cpu` and `gpu` are five-minute averages.

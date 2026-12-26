@@ -1,0 +1,89 @@
+[
+  {
+    "name": "Gradle", "kind": "builtin", "contains": ["org.gradle.launcher.daemon.bootstrap.GradleDaemon"],
+    "note": "Keeps a daemon in memory for 3 hours after a build. A build can only reuse one with the same Java version, Gradle version and memory settings.",
+    "source": "https://docs.gradle.org/current/userguide/gradle_daemon.html",
+    "many": { "by": "program", "count": 2, "title": "Gradle is running on {n} versions of Java", "tip": "Each version keeps its own daemon in memory. To share one, set org.gradle.java.home in ~/.gradle/gradle.properties." }
+  },
+  {
+    "name": "Bazel", "kind": "helper", "contains": ["A-server.jar"],
+    "note": "Runs one server for each workspace, and keeps it for 3 hours.",
+    "source": "https://bazel.build/run/client-server",
+    "many": { "by": "process", "count": 3, "title": "Bazel is running {n} servers", "tip": "Each workspace keeps its own. To stop them sooner, add startup --max_idle_secs=1800 to ~/.bazelrc." }
+  },
+  {
+    "name": "MSBuild", "kind": "helper", "contains": ["MSBuild.dll", "nodereuse:true"],
+    "note": "Keeps build nodes running so the next .NET build can reuse them.",
+    "source": "https://learn.microsoft.com/dotnet/core/tools/dotnet-build-server"
+  },
+  {
+    "name": "The .NET compiler server", "kind": "helper", "contains": ["VBCSCompiler"],
+    "note": "Should stop after 10 idle minutes.",
+    "source": "https://learn.microsoft.com/dotnet/core/tools/dotnet-build-server"
+  },
+  {
+    "name": "sbt", "kind": "helper", "contains": ["sbt-launch"],
+    "note": "Runs one server for each Scala project.",
+    "source": "https://www.scala-sbt.org/1.x/docs/sbt-server.html",
+    "many": { "by": "process", "count": 3, "title": "sbt is running {n} servers", "tip": "Each project keeps its own. To stop them sooner, set serverIdleTimeout in ~/.sbt/1.0/global.sbt." }
+  },
+  {
+    "name": "Bloop", "kind": "helper", "contains": ["bloop.Bloop"],
+    "note": "A Scala build server that runs in the background.",
+    "source": "https://scalacenter.github.io/bloop/docs/server-reference"
+  },
+  {
+    "name": "Mill", "kind": "helper", "contains": ["mill.daemon"],
+    "note": "Should stop after 30 idle minutes.",
+    "source": "https://mill-build.org/mill/cli/builtin-commands.html"
+  },
+  {
+    "name": "Maven Daemon", "kind": "helper", "contains": ["org.mvndaemon.mvnd"],
+    "note": "Keeps a daemon in memory for 3 hours after a build.",
+    "source": "https://github.com/apache/maven-mvnd"
+  },
+  {
+    "name": "Rails Spring", "kind": "helper", "starts": "spring server",
+    "note": "Keeps your Rails app loaded in the background, once for each project.",
+    "source": "https://github.com/rails/spring"
+  },
+  {
+    "name": "sccache", "kind": "helper", "program": "sccache",
+    "note": "A compiler cache for Rust and C++. Should stop after 10 idle minutes.",
+    "source": "https://github.com/mozilla/sccache"
+  },
+  {
+    "name": "Watchman", "kind": "helper", "program": "watchman",
+    "note": "Watches project files for React Native and other tools. It keeps watching a project for 5 days after its last use.",
+    "source": "https://facebook.github.io/watchman/docs/config"
+  },
+  {
+    "name": "Turborepo", "kind": "helper", "program": "turbo", "ends": " daemon",
+    "note": "Its daemon is no longer used by turbo run, so an old one can often go.",
+    "source": "https://turborepo.com/docs/reference/run"
+  },
+  {
+    "name": "Nx", "kind": "helper", "contains": ["/nx/src/daemon/server/start"],
+    "note": "Runs one daemon for each workspace.",
+    "source": "https://nx.dev/docs/concepts/nx-daemon"
+  },
+  {
+    "name": "Ollama model", "kind": "helper", "program": "ollama", "contains": [" runner"],
+    "note": "Models normally unload after 5 minutes, unless keep_alive holds them in memory.",
+    "source": "https://docs.ollama.com/faq"
+  },
+  {
+    "name": "Jupyter kernel", "kind": "helper", "contains": ["ipykernel_launcher"],
+    "note": "Kernels stay in memory until you shut them down, unless you turn on culling.",
+    "confirm": "Stop it? Everything the notebook has in memory is lost. Saved files aren't affected.",
+    "source": "https://jupyter-server.readthedocs.io/en/latest/other/full-config.html"
+  },
+  {
+    "name": "Language servers", "kind": "group",
+    "programs": ["rust-analyzer", "gopls", "sourcekit-lsp", "clangd", "tsserver.js", "typescript-language-server", "pyright-langserver.js", "jdtls"],
+    "limit_gb": 4,
+    "note": "Editors usually start one for each open project.",
+    "tip": "Closing editor windows you aren't using stops theirs.",
+    "source": "https://go.dev/gopls/daemon"
+  }
+]

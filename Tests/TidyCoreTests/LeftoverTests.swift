@@ -15,7 +15,7 @@ final class LeftoverTests: XCTestCase {
 
     func testFindsAnyDetachedIdleProcessWithItsChildren() {
         let found = leftovers(snap([proc(5, "/opt/bin/node", args: " /x/server.js"), proc(6, parent: 5, "/bin/sh")]))
-        XCTAssertEqual(found.map(\.name), ["server.js"])
+        XCTAssertEqual(found.map(\.name), ["x/server.js"])
         XCTAssertEqual(found.first?.pids, [5, 6])
         XCTAssertEqual(found.first?.memory, 100 << 20)
     }

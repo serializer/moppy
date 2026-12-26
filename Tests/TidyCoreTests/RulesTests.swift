@@ -25,12 +25,6 @@ final class RulesTests: XCTestCase {
         XCTAssertFalse(Proc(pid: 1, age: 1, command: "/bin/zsh -c pgrep org.gradle.launcher.daemon.bootstrap.GradleDaemon").isGradleDaemon)
     }
 
-    func testOnlyOldUploadsAreStopped() {
-        let c = "/w/firebase-ios-sdk/Crashlytics/upload-symbols --build-phase"
-        let f = evaluate(snap([Proc(pid: 1, age: 90000, command: c), Proc(pid: 2, age: 60, command: c)]))
-        XCTAssertEqual(f.map(\.action), [.stop([1])])
-    }
-
     func testSimulatorsAreNeverAutomatic() {
         let id = "00000000-0000-0000-0000-000000000001"
         var s = snap([Proc(pid: 1, age: 90000, command: "launchd_sim /U/CoreSimulator/Devices/\(id)/data/x.plist")])

@@ -3,117 +3,360 @@ import TidyCore
 
 struct PanelView: View {
     @ObservedObject var model: Model
+    /// Set only when drawing an image.
+    var fixed: FieldFrame?
+    var resized: (CGSize) -> Void = { _ in }
+    var settings: () -> Void = {}
     var close: () -> Void
-    @State private var confirming: String?
+    @State private var listHeight = 0.0
+    /// Goes up when the pointer enters or leaves the panel, which keeps the dots moving.
+    @State private var interest = 0
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    static let width = 360.0, margin = 24.0
+    private let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    private var tone: Tone { Tone(score: model.health?.score ?? 100) }
+    private var spring: Animation { still ? .easeOut(duration: 0.15) : .spring(duration: 0.45, bounce: 0.18) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Tidy").font(.headline)
-                Spacer()
-                Button(action: close) { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless).accessibilityLabel("Close")
+        VStack(alignment: .leading, spacing: 0) {
+            hero
+            readings.padding(.horizontal, 20).padding(.bottom, 18)
+            if fixed == nil {
+                ScrollView { list.onGeometryChange(for: Double.self) { $0.size.height } action: { listHeight = $0 } }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(listHeight, 380))
+            } else {
+                list
             }
-            if let h = model.health { score(h) }
-            readings
-            Divider()
-            if model.findings.isEmpty {
-                Text("Nothing needs your attention.").foregroundStyle(.secondary)
-            }
-            ForEach(model.findings) { f in
-                row(f)
-                if f.id != model.findings.last?.id { Divider() }
-            }
-            if let last = model.log.first {
-                Divider()
-                Text(last).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    .help(model.log.prefix(15).joined(separator: "\n"))
-            }
-            Divider()
-            HStack {
-                Toggle("Clean up automatically", isOn: $model.automatic)
-                    .help("Stops Gradle after 30 idle minutes and Crashlytics uploads stuck for a day.")
-                Spacer()
-                Menu {
-                    Toggle("Open at login", isOn: Binding(get: { model.atLogin }, set: { model.setLogin($0) }))
-                    Button("Check now") { model.scan() }
-                    Divider()
-                    Button("Quit Tidy") { NSApp.terminate(nil) }
-                } label: { Image(systemName: "ellipsis") }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("More")
-            }
-            .toggleStyle(.checkbox).font(.callout)
+            footer
         }
-        .padding(16)
-        .frame(width: 340)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.separator))
+        .frame(width: Self.width)
+        .onHover { _ in interest += 1 }
+        .modifier(Surface(shape: shape, flat: fixed != nil))
+        .animation(spring, value: model.findings)
+        .animation(spring, value: model.servers.map(\.id))
+        .animation(spring, value: model.asks.waiting.map(\.id))
+        .animation(spring, value: model.done)
+        .animation(.easeInOut(duration: 0.6), value: tone)
+        .padding(Self.margin)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { resized($0) }
+        .scaleEffect(model.shown || still ? 1 : 0.94, anchor: .topTrailing)
+        .offset(y: model.shown || still ? 0 : -10)
+        .opacity(model.shown ? 1 : 0)
+        .animation(model.shown ? spring : .easeIn(duration: 0.16), value: model.shown)
+        .onExitCommand(perform: close)
     }
 
-    private func score(_ h: Health) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(h.score)").font(.system(size: 40, weight: .semibold)).monospacedDigit()
-            VStack(alignment: .leading, spacing: 2) {
-                Text(h.label).fontWeight(.medium)
-                    .foregroundStyle(h.score >= 80 ? Color.green : h.score >= 60 ? .orange : .red)
-                Text(h.reason).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    // MARK: Score
+
+    private var hero: some View {
+        let score = model.health?.score
+        return ZStack(alignment: .bottomLeading) {
+            DotFieldView(disorder: Double(100 - (score ?? 100)) / 100, sweeps: model.sweeps, color: tone.color,
+                         visible: model.shown, interest: interest, fixed: fixed)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(score.map(String.init) ?? "–")
+                    .font(.system(size: 64, weight: .semibold, design: .rounded)).monospacedDigit().tracking(-2)
+                    .contentTransition(.numericText(value: Double(score ?? 0)))
+                    .animation(spring, value: score)
+                Text(model.health?.label ?? "Checking").font(.system(size: 15, weight: .semibold)).foregroundStyle(tone.color)
+                Text(model.health?.reason ?? "Taking the first readings.")
+                    .font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 2)
             }
+            .padding(.horizontal, 20).padding(.bottom, 18)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
-        .help("Out of 100. Swap, memory pressure, heat, leftovers, and five-minute CPU and GPU averages lower it.")
+        .frame(height: 164)
+        .overlay(alignment: .topTrailing) {
+            Button(action: close) { Image(systemName: "xmark") }
+                .buttonStyle(IconButtonStyle()).padding(10).accessibilityLabel("Close")
+        }
     }
+
+    // MARK: Readings
 
     private var readings: some View {
-        let r = model.reading
-        return Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
-            reading("Memory", percent(r.memory), r.topMemory)
-            reading("Swap", gb(r.swap), nil)
-            reading("CPU", percent(r.cpu), r.topCPU)
-            reading("GPU", percent(r.gpu), nil)
-            reading("Network", "↓ \(rate(r.down))", "↑ \(rate(r.up))" + (r.topNetwork.map { ", \($0)" } ?? ""))
+        let r = model.reading, h = Array(model.history.suffix(40))
+        let traffic = h.map { $0.down + $0.up }
+        return VStack(spacing: 9) {
+            reading("Memory", "\(percent(r.memory))", h.map(\.memory), 1, r.topMemory)
+            reading("Swap", gb(r.swap), h.map { Double($0.swap) / Double($0.ram) }, 0.5, nil)
+            reading("CPU", percent(r.cpu), h.map(\.cpu), 1, r.topCPU)
+            reading("GPU", percent(r.gpu), h.map(\.gpu), 1, nil)
+            reading("Network", rate(r.down + r.up), traffic, max(1e6, traffic.max() ?? 0), r.topNetwork)
+                .help("Down \(rate(r.down)), up \(rate(r.up))")
         }
-        .font(.callout)
+        .font(.system(size: 13))
     }
 
-    private func reading(_ name: String, _ value: String, _ detail: String?) -> some View {
-        GridRow {
-            Text(name).foregroundStyle(.secondary)
-            Text(value).monospacedDigit()
-            Text(detail ?? "").foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+    private func reading(_ name: String, _ value: String, _ values: [Double], _ ceiling: Double, _ detail: String?) -> some View {
+        HStack(spacing: 0) {
+            Text(name).foregroundStyle(.secondary).frame(width: 66, alignment: .leading)
+            Text(value).monospacedDigit().frame(width: 76, alignment: .leading)
+            Sparkline(values: values, ceiling: ceiling, color: tone.color).frame(width: 60, height: 18)
+            Text(detail ?? "").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 10)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Things to clean up
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(model.asks.waiting) { a in
+                VStack(spacing: 0) { line; askRow(a) }.transition(leaving)
+            }
+            ForEach(model.findings) { f in
+                VStack(spacing: 0) { line; FindingRow(model: model, f: f, tone: tone, fixed: fixed != nil).padding(.horizontal, 20) }.transition(leaving)
+            }
+            if model.findings.isEmpty, model.asks.waiting.isEmpty {
+                VStack(spacing: 0) {
+                    line
+                    Text("Nothing needs your attention.").font(.system(size: 13)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 16)
+                }
+                .transition(.opacity)
+            }
+            if !model.paused.isEmpty {
+                VStack(alignment: .leading, spacing: 12) { ForEach(model.paused) { PausedRow(model: model, p: $0) } }
+                    .padding(.horizontal, 20).padding(.vertical, 16).overlay(alignment: .top) { line }.transition(leaving)
+            }
+            if !model.servers.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Dev servers").font(.system(size: 13, weight: .semibold))
+                    ForEach(model.servers) { serverRow($0).transition(leaving) }
+                }
+                .padding(.horizontal, 20).padding(.vertical, 16)
+                .overlay(alignment: .top) { line }
+            }
+        }
+    }
+
+    private var line: some View { Rectangle().fill(.primary.opacity(0.08)).frame(height: 1).padding(.horizontal, 20) }
+
+    private var leaving: AnyTransition {
+        still ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: -8)),
+                                       removal: .opacity.combined(with: .offset(x: 40)))
+    }
+
+    /// A request from a coding agent. Its own words are quoted, so they can't be mistaken for Tidy's.
+    private func askRow(_ a: Ask) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "sparkle").font(.system(size: 14, weight: .medium)).foregroundStyle(tone.color).frame(width: 18, height: 18)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(a.agent) asks to clean something up").font(.system(size: 13, weight: .semibold))
+                Text(a.item.title + ".").font(.system(size: 12))
+                Text("\u{201C}\(a.reason)\u{201D}").font(.system(size: 12)).foregroundStyle(.secondary)
+                if let warning = a.item.confirm { Text(warning).font(.system(size: 12)).foregroundStyle(.secondary) }
+                HStack(spacing: 8) {
+                    Button(a.item.button ?? "Allow") { model.allow(a) }.buttonStyle(PillStyle(kind: .primary))
+                    Button("Don't allow") { model.decline(a) }.buttonStyle(PillStyle(kind: .quiet))
+                }
+                .disabled(model.working != nil)
+                .padding(.top, 8)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20).padding(.vertical, 16)
+    }
+
+    private func serverRow(_ v: Server) -> some View {
+        let id = "list-\(v.pid)"
+        return HStack(spacing: 12) {
+            Circle().fill(v.connected ? tone.color : .primary.opacity(0.25)).frame(width: 7, height: 7).frame(width: 18)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(v.project) on \(portList(v.ports))").font(.system(size: 13)).lineLimit(1)
+                Text("\(v.name), \(duration(v.age)), \(v.connected ? "in use" : "not in use")" + (model.origins[v.pid].map { ", by \($0.agent)" } ?? "")).font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            .lineLimit(2)
+            .help("Ports \(v.ports.map(String.init).joined(separator: ", ")). " + (model.origins[v.pid]?.sentence ?? ""))
+            Spacer(minLength: 0)
+            if model.done == id { DoneMark(color: tone.color) }
+            else if model.working == id { ProgressView().controlSize(.small) }
+            else {
+                Menu {
+                    Button("For 1 hour") { model.pause(v, minutes: 60) }
+                    Button("For 4 hours") { model.pause(v, minutes: 240) }
+                    Button("Until I resume it") { model.pause(v, minutes: nil) }
+                } label: { Image(systemName: "pause.fill") }
+                    .menuStyle(.button).menuIndicator(.hidden).buttonStyle(IconButtonStyle()).fixedSize().disabled(model.working != nil)
+                    .help("Pause").accessibilityLabel("Pause \(v.name) in \(v.project)")
+                Button("Stop") { model.stop(v) }.buttonStyle(PillStyle(kind: .quiet)).disabled(model.working != nil)
+                    .accessibilityLabel("Stop \(v.name) in \(v.project)")
+            }
+        }
+    }
+
+    // MARK: Footer
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            line.padding(.horizontal, -20)
+            HStack(spacing: 8) {
+                Toggle("Clean up automatically", isOn: $model.automatic).toggleStyle(SwitchStyle())
+                    .font(.system(size: 13))
+                    .help("Stops Gradle after \(duration(model.limits[.gradle])) idle, and leftovers you've chosen to always stop.")
+                Spacer()
+                Button { model.measure(); model.scan() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(IconButtonStyle()).help("Check now").accessibilityLabel("Check now")
+                Button(action: settings) { Image(systemName: "macwindow") }
+                    .buttonStyle(IconButtonStyle()).help("Open Tidy").accessibilityLabel("Open Tidy")
+                Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
+                    .buttonStyle(IconButtonStyle()).help("Quit Tidy").accessibilityLabel("Quit Tidy")
+            }
+            if let last = model.log.first {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(last.when): \(last.text)").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    UndoButton(model: model, entry: last)
+                }
+            }
+        }
+        .padding(.horizontal, 20).padding(.bottom, 16)
     }
 
     private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
+}
 
-    private func row(_ f: Finding) -> some View {
-        let asking = confirming == f.id
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(f.title).fontWeight(.medium)
-            Text(asking ? f.confirm ?? "" : f.detail).font(.callout).foregroundStyle(.secondary)
-            HStack {
-                if let label = f.button {
-                    Button(label) {
-                        if f.confirm != nil, !asking { confirming = f.id } else { confirming = nil; model.perform(f) }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(asking ? .red : .accentColor)
-                    .disabled(model.working != nil)
-                }
-                Button(asking ? "Cancel" : canKeep(f) ? "Keep" : "Not today") {
-                    if asking { confirming = nil } else { model.snooze(f) }
-                }
-                if model.working == f.id { ProgressView().controlSize(.small) }
+/// Liquid Glass where macOS has it, a blurred material elsewhere.
+private struct Surface: ViewModifier {
+    var shape: RoundedRectangle
+    /// Images can't capture blur, so they get a solid fill.
+    var flat: Bool
+
+    func body(content: Content) -> some View {
+        if flat {
+            content.background(Color(nsColor: .windowBackgroundColor), in: shape).clipShape(shape)
+                .overlay(shape.strokeBorder(.primary.opacity(0.1)))
+        } else {
+            let base = content.clipShape(shape)
+            if #available(macOS 26, *) {
+                base.background(Color(nsColor: .windowBackgroundColor).opacity(0.55), in: shape).glassEffect(.regular, in: shape)
+            } else {
+                base.background(.thickMaterial, in: shape).overlay(shape.strokeBorder(.primary.opacity(0.1)))
+                    .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
             }
-            .controlSize(.small).padding(.top, 4)
+        }
+    }
+}
+
+struct UndoButton: View {
+    @ObservedObject var model: Model
+    var entry: LogEntry
+    var body: some View {
+        if model.undoing == entry.id { ProgressView().controlSize(.mini) }
+        else if model.canUndo(entry) { Button("Undo") { model.undo(entry) }.buttonStyle(PillStyle(kind: .quiet)).accessibilityLabel("Undo: \(entry.text)") }
+    }
+}
+
+/// One finding with its actions, used in the panel and the main window.
+struct FindingRow: View {
+    @ObservedObject var model: Model
+    var f: Finding
+    var tone: Tone
+    var fixed = false
+    @State private var asking = false
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    private func change(_ on: Bool) { withAnimation(still ? .easeOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.15)) { asking = on } }
+
+    var body: some View {
+        let done = model.done == f.id
+        return HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                if done { DoneMark(color: tone.color, drawnAlready: fixed) } else {
+                    Image(systemName: symbol(f)).font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(asking ? Tone.strained.color : .secondary)
+                }
+            }
+            .frame(width: 18, height: 18)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(f.title).font(.system(size: 13, weight: .semibold))
+                Text(asking ? f.confirm ?? "" : f.detail).font(.system(size: 12)).foregroundStyle(.secondary)
+                    .contentTransition(.opacity)
+                HStack(spacing: 8) {
+                    if let label = f.button {
+                        Button {
+                            if f.confirm != nil, !asking { change(true) } else { change(false); model.perform(f) }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if model.working == f.id, !done { ProgressView().controlSize(.mini) }
+                                Text(label)
+                            }
+                        }
+                        .buttonStyle(PillStyle(kind: asking ? .danger : .primary))
+                    }
+                    if asking, case .stopLeftover(let l) = f.action {
+                        Button("Always stop") { change(false); model.alwaysStop(l, f) }.buttonStyle(PillStyle(kind: .quiet))
+                            .help("Stops it now, and by itself whenever it's left behind again.")
+                    }
+                    Button(asking ? "Cancel" : canKeep(f) ? "Keep" : "Not today") {
+                        if asking { change(false) } else { model.snooze(f) }
+                    }
+                    .buttonStyle(PillStyle(kind: .quiet))
+                    if let link = f.link, !asking {
+                        Button(link.title) { NSWorkspace.shared.open(link.url) }
+                            .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.secondary).padding(.leading, 4)
+                            .help(link.url.host() ?? "").accessibilityHint("Opens a web page")
+                    }
+                }
+                .disabled(model.working != nil)
+                .padding(.top, 8)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .opacity(done ? 0.6 : 1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 16)
+    }
+
+    private func symbol(_ f: Finding) -> String {
+        switch f.action {
+        case .stop: "hammer"
+        case .shutDownSimulator, .deleteSimulator: "iphone"
+        case .restartChrome: "globe"
+        case .openStorage: "internaldrive"
+        case .removeItem: "exclamationmark.triangle"
+        case .showCrashes: "bolt.trianglebadge.exclamationmark"
+        case .openActivityMonitor: f.id == "upload" ? "arrow.up.circle" : f.id.hasPrefix("leak") ? "chart.line.uptrend.xyaxis" : "cpu"
+        case .stopLeftover: "moon.zzz"
+        case .quitApp: f.id == "docker" ? "shippingbox" : "macwindow"
+        case .stopServer: "network"
+        case .stopContainer: "shippingbox"
+        case .stopHelpers, .stopCustom: "hammer"
+        case .stopAgent: "terminal"
+        case .trashWorktrees: "arrow.triangle.branch"
+        case .closeTabs, .openMemorySaver: "globe"
+        case .all: "clock.arrow.2.circlepath"
+        case .none: f.id.hasPrefix("many-") ? "square.stack.3d.up" : "memorychip"
+        }
     }
 
     /// "Keep" is permanent. Everything else comes back tomorrow.
     private func canKeep(_ f: Finding) -> Bool {
         switch f.action {
-        case .deleteSimulator, .stopLeftover: return true
-        default: return false
+        case .deleteSimulator, .stopLeftover: true
+        default: false
+        }
+    }
+}
+
+struct PausedRow: View {
+    @ObservedObject var model: Model
+    var p: Paused
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "pause.circle").font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary).frame(width: 18)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.name).font(.system(size: 13)).lineLimit(1)
+                Text(p.until.map { "Paused until \($0.formatted(date: .omitted, time: .shortened))" } ?? "Paused").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button("Resume") { model.resume(p) }.buttonStyle(PillStyle(kind: .quiet)).accessibilityLabel("Resume \(p.name)")
         }
     }
 }

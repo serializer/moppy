@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidy, the Mac app that cleans up after dev tools</title>
+<meta name="description" content="A Mac menu bar app that finds idle build tools, forgotten dev servers and what coding agents leave running, and stops them when you say so.">
+<meta name="theme-color" content="#0b1311">
+<meta property="og:title" content="Tidy cleans up after dev tools">
+<meta property="og:description" content="Finds idle build tools, forgotten dev servers and what coding agents leave running on your Mac.">
+<meta property="og:image" content="https://serializer.github.io/tidy/share.jpg">
+<meta property="og:url" content="https://serializer.github.io/tidy/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://serializer.github.io/tidy/">
+<link rel="icon" href="icon.png">
+<link rel="preload" href="fonts/doto.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<canvas id="dots" aria-hidden="true"></canvas>
+
+<header class="bar">
+  <a class="brand" href="#top"><svg viewBox="0 0 30 30" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="5" r="4"/><circle cx="15" cy="5" r="4"/><circle cx="25" cy="5" r="4"/><circle cx="15" cy="15" r="4"/><circle cx="15" cy="25" r="4"/><g opacity=".45"><circle cx="5" cy="15" r="2"/><circle cx="25" cy="15" r="2"/><circle cx="5" cy="25" r="2"/><circle cx="25" cy="25" r="2"/></g></g></svg>Tidy</a>
+  <nav aria-label="Main">
+    <a href="#finds">What it finds</a><a href="#agents">Agents</a><a href="#automations">Automations</a>
+    <a href="https://github.com/serializer/tidy">GitHub</a>
+    <button id="still" type="button" aria-pressed="false">Pause motion</button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero" id="top" data-scene="mess">
+  <div class="wrap">
+    <div class="lead">
+      <h1>The Mac app that cleans up after dev tools</h1>
+      <p>Gradle that never quits. Servers from last Tuesday. Simulators an agent opened and forgot. Tidy sits in your menu bar, finds what's still running for no reason, and stops it when you say so.</p>
+      <div class="acts"><a class="btn" href="#install">Get Tidy</a><a class="btn quiet" href="https://github.com/serializer/tidy">View the source</a></div>
+      <p class="fine">For macOS 14 or later</p>
+    </div>
+    <div class="panel" id="panel" role="group" aria-label="A working example of Tidy's panel">
+      <div class="score"><output id="score">34</output><div><b id="label">Strained</b><span id="reason">Memory is running out.</span></div></div>
+      <dl><div><dt>Memory</dt><dd id="mem">87%</dd><dd class="meter"><i id="memBar"></i></dd></div><div><dt>Swap</dt><dd id="swap">4.9 GB</dd><dd class="meter"><i id="swapBar"></i></dd></div></dl>
+      <ul id="jobs">
+        <li><b>Idle Gradle is holding 3.1 GB</b><span>No build is running.</span><button type="button" class="btn small">Stop Gradle</button></li>
+        <li><b>shop has a server nobody is using</b><span>vite has been on port 5173 for 9 hours.</span><button type="button" class="btn small">Stop server</button></li>
+        <li><b>iPhone 17 Pro has been on for 11 hours</b><span>Check that no agent is testing on it.</span><button type="button" class="btn small">Shut down</button></li>
+      </ul>
+      <div class="clear" id="clear" hidden><p>Nothing needs your attention.</p><button type="button" class="btn small quiet" id="again">Make a mess again</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="finds" id="finds" data-scene="icons">
+  <div class="pin"><div class="wrap">
+    <div>
+      <h2>Eight kinds of leftovers</h2>
+      <ol id="kinds">
+        <li><button type="button">Build tools</button><p>Gradle after 30 idle minutes. Bazel, .NET, Rails Spring and Ollama after 2 hours. Never during a build.</p></li>
+        <li><button type="button">Leftover processes</button><p>The program that started it has quit, and it has sat idle since. Works for tools Tidy has never heard of.</p></li>
+        <li><button type="button">Coding agents</button><p>Claude Code or Codex sessions that have done nothing for 2 hours. Tidy never forces one to quit.</p></li>
+        <li><button type="button">Dev servers</button><p>Up for 6 hours with nothing connected. You see the project, the port and who started it.</p></li>
+        <li><button type="button">Simulators</button><p>Left on for 6 hours, or created by an agent after you set Tidy up.</p></li>
+        <li><button type="button">Docker containers</button><p>No real activity for 3 hours. Stopping one keeps its data.</p></li>
+        <li><button type="button">Git worktrees</button><p>Unused for a week, with every change committed. They go to the Trash, and the branches stay.</p></li>
+        <li><button type="button">Chrome tabs</button><p>Not opened for 3 days. Off until you turn it on, and page addresses are never stored.</p></li>
+      </ol>
+    </div>
+  </div></div>
+</section>
+
+<section class="limits" data-scene="calm">
+  <div class="wrap">
+    <div class="head"><h2>Every limit is yours to change</h2><p>Keep tabs for 30 days instead of 3. Give Gradle four hours. Turn off anything you don't care about.</p></div>
+    <img src="shots/features.webp" width="1760" height="1280" loading="lazy" alt="Tidy's Features page, with a switch and a time limit for build tools, leftovers, agents, servers, Docker and simulators">
+  </div>
+</section>
+
+<section class="agents" id="agents" data-scene="tree">
+  <div class="wrap">
+    <div class="head"><h2>Who started what</h2><p>Tidy traces processes back to the agent session behind them. When a session ends and its server doesn't, you'll see it here.</p></div>
+    <img src="shots/agents.webp" width="1760" height="1280" loading="lazy" alt="Tidy's Agents page, listing a Claude Code session with Gradle, vite and docs-mcp under it, and an ended Codex session that left server.js running">
+  </div>
+</section>
+
+<section class="chat" data-scene="prompt">
+  <div class="wrap split">
+    <div><h2>Agents can ask before they pile on</h2>
+      <p>Connect Claude Code or Codex over MCP. They can check how busy your Mac is, suggest a cleanup, and do it once you've said yes in the chat. That works from your phone too.</p>
+      <p>They can only touch what Tidy has listed, and never their own session.</p></div>
+    <div class="term" id="term" role="img" aria-label="Example chat: Claude checks Tidy, finds memory is tight, asks to stop idle Gradle, and starts the tests after a yes">
+      <p class="you">Run the three test suites in parallel</p>
+      <p class="tool">tidy_status <span>score 41, memory 91%</span></p>
+      <p>Memory is tight. Gradle from an earlier session is idle and holding 3.1 GB. Stop it first?</p>
+      <p class="you">yes</p>
+      <p class="tool">tidy_cleanup <span>stopped Gradle, score 78</span></p>
+      <p>Done. Starting three subagents.</p>
+    </div>
+  </div>
+</section>
+
+<section class="auto" id="automations" data-scene="belts">
+  <div class="wrap">
+    <div class="head"><h2>Automations you can read aloud</h2><p>Build one here, then paste the line to a connected agent. Or set it up in Tidy with the same sentence.</p></div>
+    <form class="sentence" id="build" onsubmit="return false">
+      <label class="pick"><span class="sr">When</span><select id="when"><option value="every day at 19:00">Every day at 19:00</option><option value="when an agent session ends">When an agent session ends</option><option value="when my Mac is strained">When my Mac is strained</option><option value="after 2 idle hours">After 2 idle hours</option></select></label>
+      <span>clean up idle</span>
+      <span class="chips" role="group" aria-label="What to clean up"><button type="button" aria-pressed="true">dev servers</button><button type="button" aria-pressed="true">simulators</button><button type="button" aria-pressed="false">build tools</button><button type="button" aria-pressed="false">leftovers</button><button type="button" aria-pressed="false">containers</button><button type="button" aria-pressed="false">worktrees</button></span>
+      <label class="pick"><span class="sr">How</span><select id="how"><option value="and ask me first">and ask me first</option><option value="without asking">without asking</option></select></label>
+    </form>
+    <div class="code"><code id="line"></code><button type="button" class="btn small" data-copy="line">Copy the line</button></div>
+    <ul class="facts">
+      <li><h3>Pause a server</h3><p>Free its memory for an hour, then have it started again with the same settings.</p></li>
+      <li><h3>Undo for an hour</h3><p>Bring back a server, simulator, container or worktree you didn't mean to lose.</p></li>
+      <li><h3>Checks that it stopped</h3><p>Tidy waits to see a process end. If it doesn't, you're told it's still running.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="install" id="install" data-scene="mark">
+  <div class="wrap split">
+    <div><h2>Install Tidy</h2>
+      <p>You need Xcode and macOS 14 or later. There's no ready-made download yet, so your Mac builds it.</p>
+      <div class="code"><code id="cmd">git clone https://github.com/serializer/tidy
+cd tidy
+./build.sh
+open ~/Applications/Tidy.app</code><button type="button" class="btn small" data-copy="cmd">Copy commands</button></div>
+      <p class="fine">Tidy sends nothing about your Mac anywhere. With the optional disk cleaner Mole installed, it asks Homebrew once a day for the newest version.</p></div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><p>Tidy is on <a href="https://github.com/serializer/tidy">GitHub</a>. Set in Doto, Figtree and Geist Mono.</p><p>Clearing caches uses <a href="https://github.com/tw93/Mole">Mole</a>, a separate project.</p></div></footer>
+<p class="sr" id="say" role="status"></p>
+<script src="site.js"></script>
+</body>
+</html>

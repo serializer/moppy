@@ -1,54 +1,169 @@
+<div align="center">
+<img src="docs/icon.png" width="104" alt="">
+
 # Tidy
 
-A small macOS menu bar app that cleans up after development tools. It checks every five minutes, and shows a floating panel when something needs you.
+**A Mac menu bar app that cleans up what dev tools and coding agents leave running.**
+
+[See it move](https://serializer.github.io/tidy/) · [Install](#install) · [Use it from an agent](#use-it-from-a-coding-agent)
+
+<img src="docs/shots/cleanup.webp" width="408" alt="Tidy's panel. Idle Gradle is stopped, the dots line up and the score rises from 71 to 92.">
+</div>
+
+Gradle that never quits. A dev server from last week. A simulator an agent opened and forgot. Tidy checks every five minutes, and shows a floating panel when something needs you.
+
+| | |
+|---|---|
+| <img src="docs/shots/overview.webp" alt="Overview, with an hour of memory, CPU, GPU and network use"><br>**An hour at a glance.** Memory, CPU, GPU and network, with the busiest app for each. | <img src="docs/shots/agents.webp" alt="Agents, with the processes each session started"><br>**Who started what.** Each agent session, and what it left behind. |
+| <img src="docs/shots/automations.webp" alt="Automations, written as sentences"><br>**Automations.** Cleanups that repeat, written as sentences. | <img src="docs/shots/features.webp" alt="Features, each with a switch and a time limit"><br>**Your limits.** Change how long things can sit, or turn them off. |
+
+## How it decides
+
+A Mac can't tell whether another program has failed. So Tidy looks for evidence that holds for any tool: its parent has quit, it's doing nothing, it keeps crashing, or its program is gone. When that isn't enough to be sure, Tidy asks you.
 
 ## Score
 
 The menu bar shows a score out of 100 for how strained your Mac is. Swap, memory pressure, heat and leftovers lower it. So do CPU and GPU use, but only as five-minute averages, so a quick build doesn't.
 
+The dots show the same thing. They line up when your Mac is tidy, and drift apart as the score drops.
+
 Open the panel for live memory, CPU, GPU and network use, with the busiest app for each where macOS reports it.
 
 ## What it does
 
+The times and sizes below are the ones Tidy starts with. You can change most of them in Settings, under **Features**.
+
 On its own:
 
 - Stops Gradle and Kotlin daemons after 30 idle minutes, if no build is running.
-- Stops Firebase Crashlytics symbol uploads that have been stuck for over a day.
+- Stops leftovers you've told it to always stop.
+- Runs automations you've set to act without asking.
+
+Tidy waits to see that things really stop, and tells you if they don't. For an hour you can undo stopping a server, simulator or container, or removing a worktree or login item.
+
+It also shows which coding agent started each server or leftover. Claude Code and Codex mark what they start. For other agents, Tidy has to be open while the agent is running.
 
 With one click:
 
-- Stop leftovers from any tool: background processes that are idle, over 12 hours old, and whose parent has quit. macOS, launchd services, open apps and terminal sessions such as tmux are left out.
+- Stop leftovers from any tool: background processes that are idle, over 12 hours old, and whose parent has quit. If the agent session that started one has ended, 30 minutes is enough. macOS, launchd services, open apps and terminal sessions such as tmux are left out.
+- Stop a dev server that has been up for over 6 hours, is idle, and has nothing connected to it. The panel also lists every dev server with its project and ports.
+- Stop a Docker container with no real activity for 3 hours. Its data is kept. Tidy also offers to quit Docker Desktop or OrbStack after 3 hours with no containers.
+- Stop a coding agent, such as Claude Code or Codex, that has done nothing for 2 hours.
+- Stop idle helpers from Bazel, .NET, Rails Spring, Ollama, Jupyter and other tools it knows.
+- Move old git worktrees to the Trash. They must be unused for a week, with everything committed. Tidy can search your whole home folder for git projects, or one folder you choose.
+- Close Chrome tabs you haven't opened for 3 days. This is off until you turn it on in Settings, and Tidy never stores page addresses.
 - Quit an app that's still open but hasn't been in front for 2 days, if it uses over 300 MB.
 - Shut down a simulator that has been on for over 6 hours.
 - Delete a simulator created after Tidy was set up.
 - Restart Chrome when it uses more than 8 GB.
-- Open [Mole](https://github.com/tw93/Mole) in Terminal when build caches pass 10 GB. It shows a preview and asks before deleting. If Mole is missing, it offers to install it with Homebrew.
+- Remove login items whose program no longer exists.
+- Review caches when they pass 10 GB.
 
 It also tells you when:
 
+- A tool runs more copies than it needs, such as Gradle on several versions of Java, or Bazel in many workspaces.
+- Chrome's Memory Saver is off.
 - More than 6 GB of memory has been swapped to disk.
+- An app has crashed 3 times in a week.
 - A process has kept a CPU core busy for 10 minutes and no build is running.
+- A process's memory has climbed for 3 hours without coming back down.
 - Uploads have averaged over 1 MB/s for the last few minutes.
 
-To turn off the automatic part, clear **Clean up automatically** in the panel. The limits are in `Sources/TidyCore/Rules.swift`.
+The first time you open Tidy, it helps you choose what to look for and what it can access. You can change all of it in Settings, where you can also see what Tidy has cleaned up.
 
-Tidy makes no network requests and needs no privacy permissions.
+To turn off the automatic part, use the **Clean up automatically** switch in the panel. Automations then ask first too.
+
+Tidy makes one network request a day, and only if Mole is installed: it asks Homebrew's public catalogue for the latest version. It needs no privacy permissions, except for the two features you turn on yourself: Chrome tabs and worktrees.
+
+## Automations
+
+An automation repeats a cleanup for you. In Settings, under **Automations**, choose when it runs:
+
+- every day at a time you pick
+- once something has been idle for a number of hours
+- when the agent session that started something ends
+- when the score drops below 60
+
+Then choose what it covers: dev servers, leftovers, build tools, simulators, containers or worktrees. New automations ask first until you choose otherwise. They leave alone anything that's busy, connected to something, or part of a running build. They never touch coding agents, browser tabs, apps or files outside worktrees.
+
+You can also pause a dev server from the panel, for a few hours or until you resume it. Paused things are remembered only while Tidy is open, because restarting a server needs its environment, which can hold secrets, and Tidy doesn't write that to disk.
+
+## Storage
+
+The Storage page in Settings clears caches and logs, removes old installers, build output and apps, and shows what's using space. You see everything first and choose what goes.
+
+- Installers, build output and apps move to the Trash.
+- Caches are deleted for good. Items you untick are kept, now and next time.
+- Build output is listed only if git ignores it and the project hasn't been used for two weeks.
+
+Clearing caches and browsing your disk use [Mole](https://github.com/tw93/Mole), a separate open-source program under GPL-3.0. Tidy can install it with Homebrew. It runs Mole without including or changing its code, and isn't connected with the Mole project.
+
+## Use it from a coding agent
+
+Tidy includes an MCP server, so an agent can check your Mac before it starts more work. Connect Claude Code or Codex in Settings, under **Agents**, or run:
+
+```sh
+claude mcp add tidy --scope user -- ~/Applications/Tidy.app/Contents/MacOS/Tidy --mcp
+```
+
+It has these tools:
+
+- `tidy_status` returns the score, live use, whether there's room for more subagents, and what could be cleaned up.
+- `tidy_cleanup` cleans up one of those items after you approve it.
+- `tidy_pause` and `tidy_resume` stop a server, simulator or container for now and start it again later.
+- `tidy_automation` lists, creates and removes automations. An agent can make one that ends with its task, and can remove only its own.
+- `tidy_preview_rule` and `tidy_add_rule` test a rule and add it after you approve.
+- `tidy_check_request` checks for your answer, when the request went to Tidy's panel.
+
+You can approve in the agent's own chat, so this also works when you're away from your Mac. If the agent can't ask you there, the request appears in Tidy's panel.
+
+Tidy relies on the agent to report your chat approval honestly. To require a click in the panel instead, turn off **Approve in chat** in Settings.
+
+Agents can clean up only items Tidy has found, not any process they name, and never themselves. Tab titles aren't shared with them.
 
 ## Install
 
-You need macOS 14 or later and Xcode. Mole is separate and optional.
+You need macOS 14 or later and Xcode. [Mole](https://github.com/tw93/Mole) is optional: only clearing caches and browsing your disk use it.
 
 ```sh
 ./build.sh
 open ~/Applications/Tidy.app
 ```
 
-To start it with your Mac, choose **Open at login** in the panel's **⋯** menu.
+To start it with your Mac, turn on **Open at login** in Settings, under **Access**.
+
+## Rules
+
+Tidy knows how some tools behave, and you can teach it more. In Settings, under **Rules**, add a rule by hand or import one. You can also ask a connected agent, for example: "Create a Tidy rule for our build server."
+
+To share your rules, export them as a `.tidyrules` file:
+
+```json
+{
+  "tidy_rules": 1,
+  "rules": [
+    {
+      "name": "Asset watcher",
+      "kind": "helper",
+      "note": "Rebuilds images as you edit. Starts again with the dev server.",
+      "program": "node",
+      "contains": ["asset-watcher"],
+      "source": "https://example.com/docs"
+    }
+  ]
+}
+```
+
+A rule needs `program`, `contains`, or both, and everything given has to match. `source` is optional.
+
+Shared rules are limited on purpose. Tidy shows what a rule matches before you add it, and asks every time before it stops something because of one. Rules that are too broad are refused. They never apply to macOS, apps, background services, terminals or coding agents.
+
+The built-in rules are in [`rules.json`](Sources/TidyCore/Resources/rules.json). To suggest one, link to documentation that supports it.
 
 ## Develop
 
 ```sh
 swift test
 dist/Tidy.app/Contents/MacOS/Tidy --report          # print findings as if everything were idle, change nothing
-dist/Tidy.app/Contents/MacOS/Tidy --render out.png  # draw the panel, with one sample simulator
+dist/Tidy.app/Contents/MacOS/Tidy --render out      # draw the panel in each state, with made-up data
 ```

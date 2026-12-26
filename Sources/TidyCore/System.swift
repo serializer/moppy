@@ -54,21 +54,23 @@ public enum System {
     }
 
     /// Stops a leftover's processes, but only if each group is still detached and unmanaged.
-    public static func stop(_ l: Leftover) -> Int {
+    public static func stop(_ l: Leftover) -> (result: StopResult, launches: [Launch]) {
         let services = services()
         // An empty list means launchctl failed, and then nothing can be told apart from a service.
-        guard !services.isEmpty else { return 0 }
+        guard !services.isEmpty else { return (.changed, []) }
         let now = Dictionary(processes().map { ($0.pid, $0) }, uniquingKeysWith: { $1 })
         let roots = l.pids.filter { pid in
             guard let p = now[pid] else { return false }
-            return p.parent == 1 && p.label == l.name && p.age >= Limits.leftoverAge && !p.isSystem && !services.contains(pid)
+            return p.parent == 1 && p.label == l.name && p.age >= Limits.endedAge && !p.isSystem && !services.contains(pid)
         }
         let targets = l.pids.filter { pid in
             var p = now[pid]
             while let q = p { if roots.contains(q.pid) { return true }; p = now[q.parent] }
             return false
         }
-        return targets.filter { kill($0, SIGTERM) == 0 }.count
+        // Putting back a pile of identical copies helps nobody.
+        let launches = roots.count == 1 ? roots.compactMap(Launch.init) : []
+        return (Stopper.stop(first: roots, then: targets, force: true), launches)
     }
 
     public static func swapUsed() -> UInt64 {
@@ -93,22 +95,10 @@ public enum System {
         }.sorted { $0.name < $1.name }
     }
 
-    /// Size of rebuildable caches. These folders need no privacy permission, unlike a full Mole scan,
-    /// whose prompts can block other apps until they are answered.
-    public static func cacheSize() -> UInt64 {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let paths = [".cache/uv", ".npm/_cacache", "Library/Developer/Xcode/DerivedData", "Library/Caches/Homebrew",
-                     "Library/Caches/CocoaPods", "Library/Caches/org.swift.swiftpm"].map { "\(home)/\($0)" }
-        return run("/usr/bin/nice", ["-n", "15", "/usr/bin/du", "-sk"] + paths).split(separator: "\n")
-            .compactMap { UInt64($0.prefix { $0.isNumber }) }.reduce(0, +) * 1024
-    }
-
     /// Stops only processes that still qualify, so a reused PID or a new build is never hit.
-    public static func stop(_ pids: [Int32]) -> Int {
+    public static func stop(_ pids: [Int32]) -> StopResult {
         let now = processes()
         let building = now.contains { $0.isBuild }
-        return now.filter { p in
-            pids.contains(p.pid) && ((p.isGradleDaemon && !building) || (p.isSymbolUpload && p.age >= Limits.uploadAge))
-        }.filter { kill($0.pid, SIGTERM) == 0 }.count
+        return Stopper.stop(first: now.filter { p in pids.contains(p.pid) && p.isGradleDaemon && !building }.map(\.pid), force: true)
     }
 }
