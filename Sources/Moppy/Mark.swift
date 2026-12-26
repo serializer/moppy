@@ -25,6 +25,18 @@ enum Mark {
         return image
     }()
 
+    /// The same mark with a dot beside it, for when there's something new.
+    static let menuBarDot: NSImage = {
+        let image = NSImage(size: NSSize(width: 22, height: 16), flipped: false) { _ in
+            draw(in: NSRect(x: 0.5, y: 0.5, width: 15, height: 15), letter: .black, rest: .clear)
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 17, y: 11, width: 5, height: 5)).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
     /// Writes the sizes `iconutil` needs to make an app icon.
     static func writeIconset(to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

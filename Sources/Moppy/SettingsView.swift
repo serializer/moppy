@@ -591,6 +591,15 @@ struct AccessList: View {
                 Toggle("Chrome tabs", isOn: $model.watchesTabs).toggleStyle(SwitchStyle(showsLabel: false))
             }
         }
+        Row(symbol: "macwindow.on.rectangle", title: "Open over other windows", detail: model.popupMode.detail) {
+            Menu {
+                ForEach(PopupMode.allCases, id: \.self) { m in Toggle(m.title, isOn: Binding(get: { model.popupMode == m }, set: { _ in model.popupMode = m })) }
+            } label: {
+                HStack(spacing: 5) { Text(model.popupMode.title); Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)) }
+            }
+            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(PillStyle(kind: .quiet)).fixedSize()
+            .accessibilityLabel("Open over other windows, \(model.popupMode.title)")
+        }
         Row(symbol: "power", title: "Open at login", detail: "Keeps the score and cleanup running after a restart.") {
             Toggle("Open at login", isOn: Binding(get: { model.atLogin }, set: { model.setLogin($0) })).toggleStyle(SwitchStyle(showsLabel: false))
         }

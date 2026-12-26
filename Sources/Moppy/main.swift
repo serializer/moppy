@@ -72,7 +72,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.backgroundColor = .clear
         panel.hasShadow = false // the panel draws its own, so it can animate
         panel.hidesOnDeactivate = false
-        model.onNew = { [weak self] in if UserDefaults.standard.bool(forKey: "welcomed") { self?.show() } }
+        model.onOpen = { [weak self] in if UserDefaults.standard.bool(forKey: "welcomed") { self?.show() } }
+        model.onDot = { [weak self] on in
+            self?.item.button?.image = on ? Mark.menuBarDot : Mark.menuBar
+            self?.item.button?.setAccessibilityLabel(on ? "Moppy, something new" : "Moppy")
+        }
+        model.isCovered = { AppDelegate.isFullScreen }
         model.onDrafts = { [weak self] in self?.openSettings(.rules) }
         model.onStorage = { [weak self] in
             self?.openSettings(.storage)
@@ -144,6 +149,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.orderFrontRegardless()
         model.shown = true
         model.watching = true
+        model.markSeen()
+    }
+
+    /// True while a full-screen app is on the main screen: it fills the screen and the menu bar is gone.
+    private static var isFullScreen: Bool {
+        guard let screen = NSScreen.main, let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+        func layer(_ w: [String: Any]) -> Int { w[kCGWindowLayer as String] as? Int ?? -1 }
+        if list.contains(where: { layer($0) == Int(CGWindowLevelForKey(.mainMenuWindow)) && $0[kCGWindowOwnerName as String] as? String == "Window Server" }) { return false }
+        return list.contains { w in
+            guard layer(w) == 0, w[kCGWindowOwnerPID as String] as? Int32 == front, let d = w[kCGWindowBounds as String] as? NSDictionary, let b = CGRect(dictionaryRepresentation: d) else { return false }
+            return b.width >= screen.frame.width && b.height >= screen.frame.height - screen.safeAreaInsets.top - 1
+        }
     }
 
     private var screen: NSScreen?

@@ -38,14 +38,15 @@ function size() {
 // ---- pictures, drawn small and read back as dots
 let icons = null;
 const art = [
-  c => { c.save(); c.translate(24, 24); c.rotate(.7); c.fillRect(-3, -8, 6, 30); c.beginPath(); c.roundRect(-15, -20, 26, 13, 3); c.fill(); c.beginPath(); c.moveTo(11, -20); c.lineTo(19, -13); c.lineTo(11, -7); c.fill(); c.restore(); },
+  c => { for (const [x, y] of [[4, 4], [26, 4], [4, 26]]) { c.beginPath(); c.roundRect(x, y, 18, 18, 5); c.fill(); } c.lineWidth = 3; c.beginPath(); c.roundRect(27.5, 27.5, 15, 15, 4); c.stroke(); },
+  c => { c.lineWidth = 3.2; c.beginPath(); c.roundRect(3, 8, 42, 33, 5); c.stroke(); c.fillRect(3, 16, 42, 3); c.fillRect(8, 10.5, 12, 6); c.beginPath(); c.moveTo(18, 25); c.lineTo(30, 35); c.moveTo(30, 25); c.lineTo(18, 35); c.stroke(); },
   c => { c.beginPath(); c.arc(21, 27, 17, 0, 7); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(29, 20, 15, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; c.font = '900 15px sans-serif'; c.fillText('z', 27, 22); c.font = '900 20px sans-serif'; c.fillText('z', 35, 15); },
   c => { c.lineWidth = 3.4; c.beginPath(); c.roundRect(3, 8, 42, 32, 6); c.stroke(); c.beginPath(); c.moveTo(11, 17); c.lineTo(19, 24); c.lineTo(11, 31); c.stroke(); c.fillRect(23, 29, 13, 3.4); },
   c => { c.lineWidth = 2.8; c.beginPath(); c.arc(24, 24, 20, 0, 7); c.stroke(); c.beginPath(); c.ellipse(24, 24, 8.5, 20, 0, 0, 7); c.stroke(); c.fillRect(4, 22.6, 40, 2.8); c.beginPath(); c.moveTo(8, 13.5); c.lineTo(40, 13.5); c.moveTo(8, 34.5); c.lineTo(40, 34.5); c.stroke(); },
+  c => { c.save(); c.translate(24, 24); c.rotate(.7); c.fillRect(-3, -8, 6, 30); c.beginPath(); c.roundRect(-15, -20, 26, 13, 3); c.fill(); c.beginPath(); c.moveTo(11, -20); c.lineTo(19, -13); c.lineTo(11, -7); c.fill(); c.restore(); },
   c => { c.lineWidth = 3.4; c.beginPath(); c.roundRect(12, 2, 24, 44, 6); c.stroke(); c.fillRect(20, 6.5, 8, 2.6); c.fillRect(18, 39, 12, 2); },
   c => { for (const [x, y] of [[4, 25], [15, 25], [26, 25], [15, 14], [26, 14], [26, 3]]) c.fillRect(x, y, 9, 9); c.beginPath(); c.moveTo(2, 37); c.lineTo(46, 37); c.quadraticCurveTo(42, 47, 26, 47); c.lineTo(16, 47); c.quadraticCurveTo(4, 47, 2, 37); c.fill(); },
   c => { c.lineWidth = 3.4; c.beginPath(); c.moveTo(13, 12); c.lineTo(13, 36); c.moveTo(13, 30); c.bezierCurveTo(13, 21, 35, 27, 35, 15); c.stroke(); for (const [x, y] of [[13, 8], [13, 40], [35, 11]]) { c.beginPath(); c.arc(x, y, 5.6, 0, 7); c.fill(); } },
-  c => { c.lineWidth = 3.2; c.beginPath(); c.roundRect(3, 8, 42, 33, 5); c.stroke(); c.fillRect(3, 16, 42, 3); c.fillRect(8, 10.5, 12, 6); c.beginPath(); c.moveTo(18, 25); c.lineTo(30, 35); c.moveTo(30, 25); c.lineTo(18, 35); c.stroke(); },
 ];
 function pictures() {
   if (icons) return icons;

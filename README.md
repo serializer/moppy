@@ -3,14 +3,14 @@
 
 # Moppy
 
-**A Mac menu bar app that cleans up what dev tools and coding agents leave running.**
+**The Mac app that quits what you forgot.**
 
 [See it move](https://serializer.github.io/moppy/) · [Install](#install) · [Use it from an agent](#use-it-from-a-coding-agent)
 
 <img src="docs/shots/cleanup.webp" width="408" alt="Moppy's panel. Idle Gradle is stopped, the dots line up and the score rises from 71 to 92.">
 </div>
 
-Gradle that never quits. A dev server from last week. A simulator an agent opened and forgot. Moppy checks every five minutes, and shows a floating panel when something needs you.
+An app you opened on Monday. Tabs from last week. A dev server, a simulator or a build tool nobody is using. Moppy sits in your menu bar, checks every five minutes, and tells you when something needs you.
 
 | | |
 |---|---|
@@ -70,6 +70,8 @@ It also tells you when:
 - Uploads have averaged over 1 MB/s for the last few minutes.
 
 The first time you open Moppy, it helps you choose what to look for and what it can access. You can change all of it in Settings, where you can also see what Moppy has cleaned up.
+
+By default, the panel opens over your other windows only when the score is under 60, or when an agent or automation needs your OK. For anything else, the menu bar icon gets a dot. In Settings, under **Access**, you can change this to always or never.
 
 To turn off the automatic part, use the **Clean up automatically** switch in the panel. Automations then ask first too.
 

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moppy, the Mac app that cleans up after dev tools</title>
-<meta name="description" content="A Mac menu bar app that finds idle build tools, forgotten dev servers and what coding agents leave running, and stops them when you say so.">
+<title>Moppy, the Mac app that quits what you forgot</title>
+<meta name="description" content="A Mac menu bar app that finds forgotten apps, old Chrome tabs, idle servers and what coding agents leave running, and stops them when you say so.">
 <meta name="theme-color" content="#0b1311">
-<meta property="og:title" content="Moppy cleans up after dev tools">
-<meta property="og:description" content="Finds idle build tools, forgotten dev servers and what coding agents leave running on your Mac.">
+<meta property="og:title" content="Moppy, the Mac app that quits what you forgot">
+<meta property="og:description" content="Finds forgotten apps, old tabs, idle servers and what coding agents leave running.">
 <meta property="og:image" content="https://serializer.github.io/moppy/share.jpg">
 <meta property="og:url" content="https://serializer.github.io/moppy/">
 <meta property="og:type" content="website">
@@ -34,8 +34,8 @@
 <section class="hero" id="top" data-scene="mess">
   <div class="wrap">
     <div class="lead">
-      <h1>The Mac app that cleans up after dev tools</h1>
-      <p>Gradle that never quits. Servers from last Tuesday. Simulators an agent opened and forgot. Moppy sits in your menu bar, finds what's still running for no reason, and stops it when you say so.</p>
+      <h1>The Mac app that quits what you forgot</h1>
+      <p>An app you opened on Monday. Tabs from last week. A server nobody is using. Moppy sits in your menu bar, finds what's still running for no reason, and stops it when you say so.</p>
       <div class="acts"><a class="btn" href="#install">Get Moppy</a><a class="btn quiet" href="https://github.com/serializer/moppy">View the source</a></div>
       <p class="fine">For macOS 14 or later</p>
     </div>
@@ -45,7 +45,7 @@
       <ul id="jobs">
         <li><b>Idle Gradle is holding 3.1 GB</b><span>No build is running.</span><button type="button" class="btn small">Stop Gradle</button></li>
         <li><b>shop has a server nobody is using</b><span>vite has been on port 5173 for 9 hours.</span><button type="button" class="btn small">Stop server</button></li>
-        <li><b>iPhone 17 Pro has been on for 11 hours</b><span>Check that no agent is testing on it.</span><button type="button" class="btn small">Shut down</button></li>
+        <li><b>You haven't used Preview for 4 days</b><span>It's still open and using 640 MB.</span><button type="button" class="btn small">Quit Preview</button></li>
       </ul>
       <div class="clear" id="clear" hidden><p>Nothing needs your attention.</p><button type="button" class="btn small quiet" id="again">Make a mess again</button></div>
     </div>
@@ -55,16 +55,17 @@
 <section class="finds" id="finds" data-scene="icons">
   <div class="pin"><div class="wrap">
     <div>
-      <h2>Eight kinds of leftovers</h2>
+      <h2>Nine kinds of leftovers</h2>
       <ol id="kinds">
-        <li><button type="button">Build tools</button><p>Gradle after 30 idle minutes. Bazel, .NET, Rails Spring and Ollama after 2 hours. Never during a build.</p></li>
+        <li><button type="button">Unused apps</button><p>Still open, but not in front for 2 days, and using over 300 MB.</p></li>
+        <li><button type="button">Chrome tabs</button><p>Not opened for 3 days. Off until you turn it on, and page addresses are never stored.</p></li>
         <li><button type="button">Leftover processes</button><p>The program that started it has quit, and it has sat idle since. Works for tools Moppy has never heard of.</p></li>
         <li><button type="button">Coding agents</button><p>Claude Code or Codex sessions that have done nothing for 2 hours. Moppy never forces one to quit.</p></li>
         <li><button type="button">Dev servers</button><p>Up for 6 hours with nothing connected. You see the project, the port and who started it.</p></li>
+        <li><button type="button">Build tools</button><p>Gradle after 30 idle minutes. Bazel, .NET, Rails Spring and Ollama after 2 hours. Never during a build.</p></li>
         <li><button type="button">Simulators</button><p>Left on for 6 hours, or created by an agent after you set Moppy up.</p></li>
         <li><button type="button">Docker containers</button><p>No real activity for 3 hours. Stopping one keeps its data.</p></li>
         <li><button type="button">Git worktrees</button><p>Unused for a week, with every change committed. They go to the Trash, and the branches stay.</p></li>
-        <li><button type="button">Chrome tabs</button><p>Not opened for 3 days. Off until you turn it on, and page addresses are never stored.</p></li>
       </ol>
     </div>
   </div></div>
@@ -72,7 +73,7 @@
 
 <section class="limits" data-scene="calm">
   <div class="wrap">
-    <div class="head"><h2>Every limit is yours to change</h2><p>Keep tabs for 30 days instead of 3. Give Gradle four hours. Turn off anything you don't care about.</p></div>
+    <div class="head"><h2>Every limit is yours to change</h2><p>Keep tabs for 30 days instead of 3. Give apps a week before Moppy mentions them. Turn off anything you don't care about.</p></div>
     <img src="shots/features.webp" width="1760" height="1280" loading="lazy" alt="Moppy's Features page, with a switch and a time limit for build tools, leftovers, agents, servers, Docker and simulators">
   </div>
 </section>

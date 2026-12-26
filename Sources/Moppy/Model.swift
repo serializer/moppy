@@ -44,7 +44,22 @@ final class Model: ObservableObject {
     }
     @Published var atLogin = SMAppService.mainApp.status == .enabled
 
-    var onNew: () -> Void = {}
+    /// Opens the panel over your other windows.
+    var onOpen: () -> Void = {}
+    /// Shows or hides the dot on the menu bar icon.
+    var onDot: (Bool) -> Void = { _ in }
+    var isCovered: () -> Bool = { false }
+    @Published var popupMode = UserDefaults.standard.string(forKey: "popup").flatMap(PopupMode.init) ?? .matters {
+        didSet { UserDefaults.standard.set(popupMode.rawValue, forKey: "popup") }
+    }
+    private var popup = Popup(seen: UserDefaults.standard.dictionary(forKey: "popupSeen") as? [String: Date] ?? [:])
+
+    /// Everything on show counts as seen, so it won't open the panel again.
+    func markSeen() {
+        popup.show(Set(findings.map(\.id)), now: Date())
+        UserDefaults.standard.set(popup.seen, forKey: "popupSeen")
+        onDot(false)
+    }
     var onScore: (Health) -> Void = { _ in }
     /// Readings are taken every 5 seconds while the panel is open, and every 30 while it's closed.
     /// The main window needs fresh readings too.
@@ -59,7 +74,6 @@ final class Model: ObservableObject {
     private var tracker = IdleTracker()
     private var leaks = LeakTracker()
     private var dockerTracker = DockerTracker()
-    private var announced: Set<String> = []
     private var scanning = false
     private var scanned = Date.distantPast
     /// Starts a new look if the last one is old. True if one is under way.
@@ -106,7 +120,8 @@ final class Model: ObservableObject {
                     allow(a)
                     return describe(asks.all.first { $0.id == a.id } ?? a)
                 }
-                onNew()
+                // It waits for your answer, so this opens even over a full-screen app.
+                if popupMode == .never { onDot(!shown) } else { onOpen() }
                 return describe(a)
             case .failure(let r): return ["error": r.rawValue]
             }
@@ -377,9 +392,8 @@ final class Model: ObservableObject {
         findings = (runAutomations(s) + all).filter { !(automatic && $0.automatic) && (snoozed[$0.id] ?? .distantPast) < Date() }
         rescore()
         let ids = Set(findings.map(\.id))
-        let fresh = !ids.subtracting(announced).isEmpty
-        announced = ids
-        if fresh { onNew() }
+        let open = popup.shouldOpen(popupMode, ids: ids, score: health?.score ?? 100, covered: isCovered(), now: Date())
+        if shown { markSeen() } else if open { onOpen() } else { onDot(popup.hasNew(ids) || !asks.waiting.isEmpty) }
     }
 
     /// Automatic cleanups in progress, so a scan can't start one twice.

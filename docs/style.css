@@ -46,10 +46,10 @@ dt{color:var(--soft)}dd{font-variant-numeric:tabular-nums}
 #jobs span{color:var(--soft);font-size:14px}#jobs .btn{justify-self:start;margin-top:8px}
 #jobs li.gone{opacity:0;transform:translateX(40px) scale(.96)}
 .clear{border-top:1px solid var(--line);padding:24px 0 0;display:grid;gap:16px;justify-items:start}.clear[hidden]{display:none}
-.finds{height:480vh}
+.finds{height:540vh}
 .pin{position:sticky;top:0;height:100vh;height:100svh;display:grid;align-items:center;padding-top:48px;overflow:hidden}
 .finds .wrap>div{width:min(560px,50%)}
-.finds ol{list-style:none;padding:0;margin-top:34px}
+.finds ol{list-style:none;padding:0;margin-top:26px}
 .finds li button{all:unset;cursor:pointer;display:block;font-size:26px;font-weight:600;line-height:44px;color:#71827b;transition:color .3s,transform .5s cubic-bezier(.2,1.4,.4,1)}
 .finds li button:hover{color:var(--ink)}.finds li button:focus-visible{outline:2px solid var(--mint);outline-offset:2px;border-radius:6px}
 .finds li.on button{color:var(--mint);transform:translateX(10px)}
