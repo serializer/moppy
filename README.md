@@ -52,7 +52,7 @@ With one click:
 - Stop a Docker container with no real activity for 3 hours. Its data is kept. Moppy also offers to quit Docker Desktop or OrbStack after 3 hours with no containers.
 - Stop a coding agent, such as Claude Code or Codex, that has done nothing for 2 hours.
 - Stop idle helpers from Bazel, .NET, Rails Spring, Ollama, Jupyter and other tools it knows.
-- Move old git worktrees to the Trash, all of them or only the ones you tick. They must be unused for a week, with everything committed. Moppy can search your whole home folder for git projects, or one folder you choose.
+- Move old git worktrees to the Trash. You choose which ones. They must be unused for a week, with everything committed. Moppy can search your whole home folder for git projects, or one folder you choose.
 - Close Chrome tabs you haven't opened for 3 days. This is off until you turn it on in Settings, and Moppy never stores page addresses.
 - Quit an app that's still open but hasn't been in front for 2 days, if it uses over 300 MB.
 - Shut down a simulator that has been on for over 6 hours, or for 1 hour if it has no window and nothing is connected to it.

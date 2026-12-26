@@ -5,7 +5,7 @@ import MoppyCore
 @MainActor
 final class StorageModel: ObservableObject {
     enum Tool: String, CaseIterable, Identifiable {
-        case caches, installers, output, apps, usage
+        case caches, installers, output, worktrees, apps, usage
         var id: String { rawValue }
         var needsMole: Bool { self == .caches || self == .usage }
         var title: String {
@@ -13,6 +13,7 @@ final class StorageModel: ObservableObject {
             case .caches: "Clear caches and logs"
             case .installers: "Remove old installers"
             case .output: "Clear old build output"
+            case .worktrees: "Remove old worktrees"
             case .apps: "Remove apps"
             case .usage: "See what's using space"
             }
@@ -22,15 +23,19 @@ final class StorageModel: ObservableObject {
             case .caches: "Files that apps rebuild when they need them, and leftovers from apps you've removed."
             case .installers: "Disk images and packages in Downloads and on your desktop."
             case .output: "Folders such as node_modules and build, in projects you haven't used for two weeks."
+            case .worktrees: "Git worktrees you no longer use, with everything committed."
             case .apps: "See when you last opened each app, and remove the ones you don't use."
             case .usage: "Browse your disk by size."
             }
         }
+        /// These look through your projects folder.
+        var needsProjects: Bool { self == .output || self == .worktrees }
         var symbol: String {
             switch self {
             case .caches: "sparkles"
             case .installers: "shippingbox"
             case .output: "hammer"
+            case .worktrees: "arrow.triangle.branch"
             case .apps: "macwindow"
             case .usage: "chart.bar.xaxis"
             }
@@ -53,6 +58,9 @@ final class StorageModel: ObservableObject {
     @Published var setupFailed = false
     var projectsFolder: () -> String? = { nil }
     var chooseProjects: () -> Void = {}
+    /// The app keeps track of worktrees itself, so this page asks it.
+    var findWorktrees: (@escaping ([Worktree]) -> Void) -> Void = { _ in }
+    var trashWorktrees: (Set<String>, @escaping (Bool, String) -> Void) -> Void = { _, _ in }
     private var job = Job()
 
     var chosenSize: UInt64 { tool == .caches ? junk.filter { !kept.contains($0.path) }.reduce(0) { $0 + $1.size } : items.filter { !kept.contains($0.path) }.reduce(0) { $0 + $1.size } }
@@ -62,7 +70,7 @@ final class StorageModel: ObservableObject {
         tool = t
         phase = .ready; junk = []; items = []; kept = []; usage = []; emptyTrash = false
         trail = [("This Mac", nil)]
-        if t != .output || projectsFolder() != nil { scan() }
+        if !t.needsProjects || projectsFolder() != nil { scan() }
     }
 
     func back() { job.cancel(); tool = nil }
@@ -93,6 +101,20 @@ final class StorageModel: ObservableObject {
         case .output:
             guard let folder = projectsFolder() else { return }
             list("Looking through your projects. This can take a minute.") { System.buildOutput(in: folder, $0) }
+        case .worktrees:
+            job.cancel()
+            phase = .busy("Looking through your projects. This can take a minute.")
+            let mine = Job()
+            job = mine
+            findWorktrees { found in
+                guard self.job === mine, !mine.isStopped else { return }
+                let home = NSHomeDirectory()
+                self.items = found.sorted { $0.size > $1.size }.map {
+                    Disposable(path: $0.path, name: $0.name, detail: "Unused for \(duration($0.inactive)), \($0.path.hasPrefix(home) ? "~" + $0.path.dropFirst(home.count) : $0.path)", size: $0.size)
+                }
+                self.kept = Set(self.items.map(\.path))
+                self.phase = .ready
+            }
         case .apps: list("Measuring your apps.", ticked: false) { System.apps($0) }
         case .usage: browse(trail.last?.path ?? nil)
         }
@@ -117,6 +139,7 @@ final class StorageModel: ObservableObject {
         }
     }
 
+    func toggleAll() { kept = chosen.count == items.count ? Set(items.map(\.path)) : [] }
     func toggle(_ path: String) { if kept.contains(path) { kept.remove(path) } else { kept.insert(path) } }
 
     func act(log: @escaping (String) -> Void) {
@@ -126,6 +149,13 @@ final class StorageModel: ObservableObject {
                 self.junk = []
                 if let freed { log("Cleared \(size(freed)) of caches."); self.phase = .done("Cleared \(size(freed)).") }
                 else { self.phase = .failed("Nothing was cleared. Scan again to see what's there.") }
+            }
+        } else if tool == .worktrees {
+            let paths = Set(chosen.map(\.path))
+            phase = .busy("Moving to the Trash.")
+            trashWorktrees(paths) { ok, message in
+                self.phase = ok ? .done(message + " You can undo this for an hour, under Activity.") : .failed(message)
+                if ok { self.items.removeAll { paths.contains($0.path) } }
             }
         } else {
             let list = chosen, running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.path })

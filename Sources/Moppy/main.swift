@@ -101,6 +101,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.openSettings(.storage)
             if Mole.isInstalled { self?.model.storage.open(.caches) }
         }
+        model.onWorktrees = { [weak self] in
+            self?.openSettings(.storage)
+            self?.model.storage.open(.worktrees)
+        }
         model.onScore = { [weak self] h in
             self?.item.button?.title = " \(h.score)"
             self?.item.button?.toolTip = "Moppy: \(h.label). \(h.reason)"

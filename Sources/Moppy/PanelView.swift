@@ -158,10 +158,10 @@ struct PanelView: View {
     private func reading(_ name: String, _ value: String, _ values: [Double], _ ceiling: Double, _ detail: String?) -> some View {
         HStack(spacing: 0) {
             Text(name).foregroundStyle(.secondary).frame(width: 66, alignment: .leading)
-            Text(value).monospacedDigit().frame(width: 76, alignment: .leading)
-            Sparkline(values: values, ceiling: ceiling, color: tone.color).frame(width: 60, height: 18)
+            Text(value).monospacedDigit().frame(width: 70, alignment: .leading)
+            Sparkline(values: values, ceiling: ceiling, color: tone.color).frame(width: 50, height: 18)
             Text(detail ?? "").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 10)
+                .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 8)
         }
         .accessibilityElement(children: .combine)
     }
@@ -344,16 +344,10 @@ struct FindingRow: View {
     var tone: Tone
     var fixed = false
     @State private var asking = false
-    /// The worktree list is open, and the ones ticked in it.
-    @State private var opened = false
-    @Environment(\.opensReviews) private var opensReviews
-    private var reviewing: Bool { opened || opensReviews }
-    @State private var chosen: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var still
 
-    /// Worktrees are chosen one by one. Everything else is one action.
-    private var worktrees: [Worktree] { if case .trashWorktrees(let list) = f.action { list } else { [] } }
-    private var picked: Finding { worktrees.isEmpty ? f : f.only(chosen) }
+    /// There can be many worktrees, so they have their own page to choose from.
+    private var hasPage: Bool { if case .trashWorktrees = f.action { true } else { false } }
 
     private func change(_ on: Bool) { withAnimation(still ? .easeOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.15)) { asking = on } }
 
@@ -371,13 +365,12 @@ struct FindingRow: View {
                 Text(f.title).font(.system(size: 13, weight: .semibold))
                 Text(asking ? f.confirm ?? "" : f.detail).font(.system(size: 12)).foregroundStyle(.secondary)
                     .contentTransition(.opacity)
-                if reviewing { WorktreePicker(list: worktrees, chosen: $chosen, color: tone.color).disabled(asking || model.working != nil).padding(.top, 8).transition(.opacity) }
                 HStack(spacing: 8) {
-                    if !worktrees.isEmpty, !reviewing {
-                        Button("Review") { withAnimation(still ? .easeOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.15)) { opened = true } }.buttonStyle(PillStyle(kind: .primary))
-                    } else if let label = worktrees.isEmpty ? f.button : trashLabel {
+                    if hasPage {
+                        Button("Review") { model.onWorktrees() }.buttonStyle(PillStyle(kind: .primary))
+                    } else if let label = f.button {
                         Button {
-                            if f.confirm != nil, !asking { change(true) } else { change(false); model.perform(picked); chosen = [] }
+                            if f.confirm != nil, !asking { change(true) } else { change(false); model.perform(f) }
                         } label: {
                             HStack(spacing: 6) {
                                 if model.working == f.id, !done { ProgressView().controlSize(.mini) }
@@ -385,14 +378,13 @@ struct FindingRow: View {
                             }
                         }
                         .buttonStyle(PillStyle(kind: asking ? .danger : .primary))
-                        .disabled(!worktrees.isEmpty && picked.worktrees.isEmpty)
                     }
                     if asking, case .stopLeftover(let l) = f.action {
                         Button("Always stop") { change(false); model.alwaysStop(l, f) }.buttonStyle(PillStyle(kind: .quiet))
                             .help("Stops it now, and by itself whenever it's left behind again.")
                     }
-                    Button(asking ? "Cancel" : reviewing ? "Close" : canKeep(f) ? "Keep" : "Not today") {
-                        if asking { change(false) } else if reviewing { withAnimation(.easeOut(duration: 0.2)) { opened = false; chosen = [] } } else { model.snooze(f) }
+                    Button(asking ? "Cancel" : canKeep(f) ? "Keep" : "Not today") {
+                        if asking { change(false) } else { model.snooze(f) }
                     }
                     .buttonStyle(PillStyle(kind: .quiet))
                     if let link = f.link, !asking {
@@ -409,11 +401,6 @@ struct FindingRow: View {
         .opacity(done ? 0.6 : 1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 16)
-    }
-
-    private var trashLabel: String {
-        let list = picked.worktrees
-        return list.isEmpty ? "Move to Trash" : "Move \(list.count) to Trash, \(size(list.reduce(0) { $0 + $1.size }))"
     }
 
     private func symbol(_ f: Finding) -> String {
@@ -444,37 +431,6 @@ struct FindingRow: View {
         switch f.action {
         case .deleteSimulator, .stopLeftover: true
         default: false
-        }
-    }
-}
-
-/// Old worktrees to tick, the biggest first. None are ticked at the start.
-private struct WorktreePicker: View {
-    var list: [Worktree]
-    @Binding var chosen: Set<String>
-    var color: Color
-
-    var body: some View {
-        let all = Set(list.map(\.path)).isSubset(of: chosen)
-        VStack(alignment: .leading, spacing: 0) {
-            Button(all ? "Select none" : "Select all") { chosen = all ? [] : Set(list.map(\.path)) }
-                .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(color).padding(.bottom, 4)
-            ForEach(list) { w in
-                let on = chosen.contains(w.path)
-                Button { if on { chosen.remove(w.path) } else { chosen.insert(w.path) } } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 15)).foregroundStyle(on ? AnyShapeStyle(color) : AnyShapeStyle(.tertiary))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(w.name).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
-                            Text("Unused for \(duration(w.inactive))").font(.system(size: 11)).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 4)
-                        Text(size(w.size)).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 5).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).help(w.path).accessibilityAddTraits(on ? .isSelected : [])
-            }
         }
     }
 }

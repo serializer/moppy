@@ -740,11 +740,8 @@ struct WelcomeView: View {
     }
 }
 
-private struct OpensReviewsKey: EnvironmentKey { static let defaultValue = false }
 private struct DrawsImageKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     /// Scroll views and moving parts can't be captured, so images leave them out.
-    /// Draws the worktree list open.
-    var opensReviews: Bool { get { self[OpensReviewsKey.self] } set { self[OpensReviewsKey.self] = newValue } }
     var drawsImage: Bool { get { self[DrawsImageKey.self] } set { self[DrawsImageKey.self] = newValue } }
 }

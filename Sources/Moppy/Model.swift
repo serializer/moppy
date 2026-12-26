@@ -45,7 +45,8 @@ final class Model: ObservableObject {
     }
     /// Cleanups that agents have asked for.
     @Published var asks = AskQueue()
-    private var worktrees = WorktreeReport()
+    @Published private(set) var worktrees = WorktreeReport()
+    private var worktreeWaiters: [([Worktree]) -> Void] = []
     private var worktreesChecked: Date?
     private var checkingWorktrees = false
     /// The item that was just cleaned up, while its tick is showing.
@@ -260,7 +261,25 @@ final class Model: ObservableObject {
 
     func decline(_ a: Ask) { asks.set(a.id, .declined) }
 
+    /// Gives the Storage page your folder and worktrees. A recent list is shown at once.
+    private func connectStorage() {
+        storage.projectsFolder = { [weak self] in self?.projectsFolder }
+        storage.findWorktrees = { [weak self] finish in
+            guard let self else { return }
+            if !checkingWorktrees, worktreesChecked != nil { finish(worktrees.removable); return }
+            worktreeWaiters.append(finish)
+            checkWorktrees(asked: true)
+        }
+        storage.trashWorktrees = { [weak self] paths, finish in
+            guard let self, working == nil, let f = worktreeFinding(worktrees, unused: limits[.worktrees])?.only(paths), !f.worktrees.isEmpty else {
+                finish(false, "Moppy is busy, or the worktrees have changed. Scan again."); return
+            }
+            perform(f) { finish($0, $1 ?? "The worktrees have changed, so they were left alone.") }
+        }
+    }
+
     func start() {
+        connectStorage()
         Channel.listen { q in
             func onMain<T>(_ work: @MainActor () -> T) -> T { DispatchQueue.main.sync { MainActor.assumeIsolated(work) } }
             // An agent decides what to start from this, so it gets a fresh look.
@@ -684,9 +703,9 @@ final class Model: ObservableObject {
     }
 
     /// Looks through your projects every six hours. Measuring sizes can take a minute.
-    private func checkWorktrees() {
+    private func checkWorktrees(asked: Bool = false) {
         let age = limits[.worktrees]
-        guard isOn(.worktrees), let folder = projectsFolder, !checkingWorktrees,
+        guard isOn(.worktrees) || asked, let folder = projectsFolder, !checkingWorktrees,
               Date().timeIntervalSince(worktreesChecked ?? .distantPast) > 6 * 3600 else { return }
         checkingWorktrees = true
         Task {
@@ -694,6 +713,9 @@ final class Model: ObservableObject {
             // If the limit changed meanwhile, look again.
             worktreesChecked = age == limits[.worktrees] ? Date() : nil
             checkingWorktrees = false
+            let waiting = worktreeWaiters
+            worktreeWaiters = []
+            waiting.forEach { $0(worktrees.removable) }
             scan()
         }
     }
@@ -730,6 +752,7 @@ final class Model: ObservableObject {
     @Published var ruleMessage: String?
     var onDrafts: () -> Void = {}
     var onStorage: () -> Void = {}
+    var onWorktrees: () -> Void = {}
     let storage = StorageModel()
     func record(_ text: String) { note(text); diskChecked = nil; checkDisk() }
     private var lastProcs: [Proc] = [], lastServices: Set<Int32> = []

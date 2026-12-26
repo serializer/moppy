@@ -14,7 +14,6 @@ struct StorageList: View {
             .animation(still ? nil : .spring(duration: 0.35), value: storage.tool)
             .animation(still ? nil : .easeOut(duration: 0.2), value: storage.phase)
             .onAppear {
-                storage.projectsFolder = { model.projectsFolder }
                 storage.hasMole = Mole.isInstalled
                 model.checkDisk(now: true)
             }
@@ -122,7 +121,7 @@ struct StorageList: View {
             case .failed(let message): outcome(message, Image(systemName: "exclamationmark.circle").foregroundStyle(Tone.fair.color).frame(width: 18))
             case .ready: EmptyView()
             }
-            if tool == .output, model.projectsFolder == nil {
+            if tool.needsProjects, model.projectsFolder == nil {
                 Text("Moppy needs to know where your projects are.").font(.system(size: 13)).foregroundStyle(.secondary).padding(.vertical, 10)
                 Button("Search my Mac") { model.searchHome(); storage.scan() }.buttonStyle(PillStyle(kind: .primary))
             } else if tool == .usage { browser } else if tool == .caches { junk } else { list(tool) }
@@ -166,8 +165,17 @@ struct StorageList: View {
         if storage.items.isEmpty, storage.phase == .ready { Text("Nothing to remove.").font(.system(size: 13)).foregroundStyle(.secondary).padding(.vertical, 10) }
         if !storage.items.isEmpty, !isBusy {
             action(storage.chosen.isEmpty ? "Choose what to remove." : "\(storage.chosen.count) chosen, \(size(storage.chosenSize)).", "Move to Trash", storage.chosen.isEmpty,
-                   "You can put them back until you empty the Trash.")
+                   tool == .worktrees ? "Branches and commits stay. Files git ignores, such as .env, go to the Trash too. Agent threads that used these folders will need new ones."
+                       : "You can put them back until you empty the Trash.")
+            if storage.items.count > 1 {
+                Button(storage.chosen.count == storage.items.count ? "Select none" : "Select all") { storage.toggleAll() }
+                    .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(Tone.good.color).padding(.vertical, 4)
+            }
             ForEach(storage.items) { i in entry(!storage.kept.contains(i.path), i.name, i.detail, i.size) { storage.toggle(i.path) } }
+        }
+        if tool == .worktrees, !isBusy, model.worktrees.unsaved > 0 {
+            let n = model.worktrees.unsaved
+            Text("\(n) more \(n == 1 ? "has" : "have") unsaved work, so \(n == 1 ? "it isn't" : "they aren't") listed.").font(.system(size: 12)).foregroundStyle(.secondary).padding(.vertical, 10)
         }
     }
 
