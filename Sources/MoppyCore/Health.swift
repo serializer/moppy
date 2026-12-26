@@ -15,15 +15,18 @@ public struct Reading: Equatable {
 
 public struct Health: Equatable {
     public var score: Int, label: String, reason: String
-    public init(score: Int, label: String, reason: String) { self.score = score; self.label = label; self.reason = reason }
+    /// Points lost to memory alone.
+    public var memoryCost: Int
+    public init(score: Int, label: String, reason: String, memoryCost: Int = 0) { self.score = score; self.label = label; self.reason = reason; self.memoryCost = memoryCost }
 }
 
-/// Scores strain, not activity: a short burst of work costs nothing, so `cpu` and `gpu` are five-minute averages.
-public func health(_ r: Reading, cpu: Double, gpu: Double, leftovers: Int) -> Health {
+/// Scores strain, not activity: a short burst of work costs nothing, so `cpu`, `gpu` and `squeezed` are five-minute averages.
+/// macOS can turn its memory warning on and off every few seconds, so counting it live would make the score jump.
+public func health(_ r: Reading, cpu: Double, gpu: Double, squeezed: Double, leftovers: Int) -> Health {
     func over(_ v: Double, _ from: Double, _ to: Double) -> Double { min(max((v - from) / (to - from), 0), 1) }
     let costs: [(Double, String)] = [
         (over(Double(r.swap) / Double(r.ram), 0.05, 0.5) * 30, "Memory has spilled to disk."),
-        (r.pressure >= 4 ? 35 : r.pressure >= 2 ? 20 : 0, "Memory is running out."),
+        ((r.pressure >= 4 ? 1 : squeezed) * 35, r.pressure >= 4 ? "Memory is running out." : r.pressure >= 2 ? "Memory is tight." : "Memory was tight a moment ago."),
         (over(cpu, 0.5, 1) * 20, "The CPU has been busy for a while."),
         (over(gpu, 0.6, 1) * 10, "The GPU has been busy for a while."),
         (r.hot ? 15 : 0, "Your Mac is hot and slowing down."),
@@ -32,7 +35,7 @@ public func health(_ r: Reading, cpu: Double, gpu: Double, leftovers: Int) -> He
     let score = max(0, 100 - Int(costs.reduce(0) { $0 + $1.0 }.rounded()))
     let worst = costs.max { $0.0 < $1.0 }!
     return Health(score: score, label: score >= 80 ? "Good" : score >= 60 ? "Fair" : "Strained",
-                  reason: worst.0 >= 3 ? worst.1 : "Everything is running normally.")
+                  reason: worst.0 >= 3 ? worst.1 : "Everything is running normally.", memoryCost: Int((costs[0].0 + costs[1].0).rounded()))
 }
 
 /// Moves `old` toward `new` so that it reflects roughly the last five minutes.
@@ -42,8 +45,8 @@ public func average(_ old: Double?, _ new: Double, elapsed: TimeInterval) -> Dou
 }
 
 public struct Usage: Equatable {
-    public var pid: Int32, cpu: TimeInterval, name: String
-    public init(pid: Int32, cpu: TimeInterval, name: String) { self.pid = pid; self.cpu = cpu; self.name = name }
+    public var pid: Int32, cpu: TimeInterval, name: String, path: String
+    public init(pid: Int32, cpu: TimeInterval, name: String, path: String = "") { self.pid = pid; self.cpu = cpu; self.name = name; self.path = path }
 }
 
 public struct BusyApp: Equatable {

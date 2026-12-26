@@ -16,6 +16,7 @@ if CommandLine.arguments.contains("--report") {
     s.swapUsed = System.swapUsed(); s.uptime = System.uptime()
     s.services = System.services()
     s.crashes = System.recentCrashes(); s.broken = System.brokenItems()
+    s.windows = System.windows()
     s.idle = Dictionary(s.procs.map { ($0.pid, $0.age) }, uniquingKeysWith: { $1 }) // assumes everything is idle
     s.servers = System.servers(s.procs, services: s.services)
     var tracker = OriginTracker()
@@ -26,6 +27,15 @@ if CommandLine.arguments.contains("--report") {
     print("processes \(s.procs.count), build running: \(s.procs.contains { $0.isBuild })")
     for d in daemons { print("gradle/kotlin \(d.pid) \(gb(d.memory)) cpu \(Int(d.cpu))s") }
     for f in evaluate(s) { print("- \(f.title) | \(f.detail)") }
+    for h in hidden(s) { print("no window: \(h.name) | \(h.detail)") }
+    MainActor.assumeIsolated {
+        _ = NSApplication.shared
+        let m = Model()
+        m.measure()
+        let end = Date() + 10
+        while m.memoryUsers.isEmpty, Date() < end { RunLoop.main.run(until: Date() + 0.1) }
+        for r in m.memoryRows { print("memory \(r.user.name), \(r.user.count): \(r.user.detail) | \(r.action.map { "\($0.button ?? ""): \($0.confirm ?? "")" } ?? "no action")") }
+    }
     exit(0)
 }
 

@@ -12,7 +12,7 @@ public enum Feature: String, CaseIterable, Identifiable, Codable {
         case .agents: "Idle coding agents"
         case .servers: "Dev servers"
         case .docker: "Docker"
-        case .simulators: "iOS simulators"
+        case .simulators: "Simulators and headless tools"
         case .worktrees: "Old git worktrees"
         case .chrome: "Chrome"
         case .apps: "Unused apps"
@@ -28,7 +28,7 @@ public enum Feature: String, CaseIterable, Identifiable, Codable {
         case .agents: "Claude Code, Codex and other agents that are doing nothing."
         case .servers: "Servers running from your projects, and ones nobody is using."
         case .docker: "Containers with no activity, and Docker running with no containers."
-        case .simulators: "Simulators left on, and new ones that agents create."
+        case .simulators: "Simulators left on, new ones that agents create, and emulators and browsers running without a window."
         case .worktrees: "Worktrees you no longer use, with everything committed."
         case .chrome: "High memory use, Memory Saver turned off, and tabs you haven't opened in a while."
         case .apps: "Apps that are open but haven't been in front for a while."
@@ -56,7 +56,7 @@ public enum Feature: String, CaseIterable, Identifiable, Codable {
     public static func of(_ f: Finding) -> Feature {
         let kinds: [(Feature, [String])] = [
             (.builds, ["gradle", "helper-", "many-", "mine-"]), (.leftovers, ["left-", "broken-"]), (.agents, ["agent-"]), (.servers, ["server-", "list-"]),
-            (.docker, ["container-", "docker"]), (.simulators, ["new-", "sim-"]), (.worktrees, ["worktrees"]), (.chrome, ["chrome", "tabs", "saver"]),
+            (.docker, ["container-", "docker"]), (.simulators, ["new-", "sim-", "hidden-"]), (.worktrees, ["worktrees"]), (.chrome, ["chrome", "tabs", "saver"]),
             (.apps, ["app-"]), (.disk, ["disk"]), (.activity, ["busy-", "upload", "leak-", "swap", "crash-"]),
         ]
         return kinds.first { $0.1.contains { f.id.hasPrefix($0) } }?.0 ?? .activity

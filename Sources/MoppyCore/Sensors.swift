@@ -39,15 +39,21 @@ public final class Sensors: @unchecked Sendable {
         System.run("/bin/ps", ["-Axo", "pid=,time=,comm="]).split(separator: "\n").compactMap { line in
             let f = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
             guard f.count == 3, let pid = Int32(f[0]) else { return nil }
-            return Usage(pid: pid, cpu: parseElapsed(String(f[1])), name: appName(f[2].trimmingCharacters(in: .whitespaces)))
+            let path = f[2].trimmingCharacters(in: .whitespaces)
+            return Usage(pid: pid, cpu: parseElapsed(String(f[1])), name: appName(path), path: path)
         }
     }
 
-    /// The app using the most memory, among your own processes.
-    public static func topMemory(_ procs: [Usage]) -> String? {
-        var totals: [String: UInt64] = [:]
-        for p in procs { totals[p.name, default: 0] += System.usage(p.pid).0 }
-        return totals.max { $0.value < $1.value }.map { "\($0.key), \(gb($0.value))" }
+    /// Memory of each of your own processes, named by the app or tool it belongs to.
+    /// `known` holds the processes seen last time, so only new ones are looked up.
+    public static func memory(_ list: [Usage], known: [Int32: Proc]) -> (use: [(name: String, memory: UInt64)], procs: [Int32: Proc]) {
+        let mine = list.map { ($0, System.usage($0.pid).0) }.filter { $0.1 > 0 }
+        let new = mine.filter { known[$0.0.pid]?.path != $0.0.path }.map(\.0.pid)
+        var procs = known
+        if !new.isEmpty { for p in System.processes(only: new) { procs[p.pid] = p } }
+        let live = Set(mine.map(\.0.pid))
+        procs = procs.filter { live.contains($0.key) }
+        return (mine.map { (memoryGroup($0.0.path, procs[$0.0.pid]), $0.1) }, procs)
     }
 
     private static func cpuTicks() -> (busy: Double, total: Double)? {

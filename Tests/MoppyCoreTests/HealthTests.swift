@@ -7,19 +7,19 @@ final class HealthTests: XCTestCase {
     }
 
     func testAHealthyMacScoresFull() {
-        XCTAssertEqual(health(reading(), cpu: 0.4, gpu: 0.5, leftovers: 0),
+        XCTAssertEqual(health(reading(), cpu: 0.4, gpu: 0.5, squeezed: 0, leftovers: 0),
                        Health(score: 100, label: "Good", reason: "Everything is running normally."))
     }
 
     func testTheReasonNamesTheBiggestCost() {
-        let h = health(reading(swap: 0.5), cpu: 0.6, gpu: 0, leftovers: 1)
+        let h = health(reading(swap: 0.5), cpu: 0.6, gpu: 0, squeezed: 0, leftovers: 1)
         XCTAssertEqual(h.score, 61); XCTAssertEqual(h.reason, "Memory has spilled to disk.")
     }
 
     func testTheScoreNeverGoesBelowZero() {
         var r = reading(swap: 9, pressure: 4); r.hot = true
-        XCTAssertGreaterThanOrEqual(health(r, cpu: 1, gpu: 1, leftovers: 50).score, 0)
-        XCTAssertEqual(health(r, cpu: 1, gpu: 1, leftovers: 50).label, "Strained")
+        XCTAssertGreaterThanOrEqual(health(r, cpu: 1, gpu: 1, squeezed: 1, leftovers: 50).score, 0)
+        XCTAssertEqual(health(r, cpu: 1, gpu: 1, squeezed: 1, leftovers: 50).label, "Strained")
     }
 
     func testAverageIgnoresAShortBurst() {

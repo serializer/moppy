@@ -22,7 +22,21 @@ final class Model: ObservableObject {
     private var originTracker = OriginTracker()
     @Published var reading = Reading()
     @Published var health: Health?
+    /// What's using memory now, biggest first.
+    @Published var memoryUsers: [MemoryUser] = []
+    @Published var tight: TightMoment?
+    private var memoryTracker = MemoryTracker()
+    private var memoryProcs: [Int32: Proc] = [:]
+    /// Set only when drawing an image.
+    var sampleActions: [String: Finding] = [:]
+    private var squeezed: Double?
+    /// Memory is costing enough points to explain.
+    var memoryMatters: Bool { reading.pressure >= 2 || (health?.memoryCost ?? 0) >= 5 }
     @Published var servers: [Server] = []
+    /// Simulators, emulators and browsers running without a window.
+    @Published var hidden: [Hidden] = []
+    /// Leaves out what's already listed as something to clean up.
+    var hiddenRows: [Hidden] { hidden.filter { h in !findings.contains { $0.id == "sim-" + h.id.dropFirst("hidden-".count) } } }
     @Published var history: [Reading] = []
     @Published var shown = false
     @Published var projectsFolder = UserDefaults.standard.string(forKey: "projectsFolder")
@@ -108,7 +122,8 @@ final class Model: ObservableObject {
             let r = reading
             return [
                 "score": health.score, "summary": "\(health.label). \(health.reason)", "advice": capacity(r, score: health.score),
-                "memory": ["used_percent": Int(r.memory * 100), "total": gb(r.ram), "swap": gb(r.swap), "top_app": r.topMemory ?? ""],
+                "memory": ["used_percent": Int(r.memory * 100), "total": gb(r.ram), "swap": gb(r.swap), "top_app": r.topMemory ?? "",
+                           "top_users": memoryUsers.prefix(6).map { "\($0.name): \($0.detail)" }] as JSON,
                 "cpu": ["used_percent": Int(r.cpu * 100), "top_app": r.topCPU ?? ""], "gpu_percent": Int(r.gpu * 100),
                 "network": ["down": rate(r.down), "up": rate(r.up)],
                 "cleanup_items": askable.map { f in
@@ -174,6 +189,8 @@ final class Model: ObservableObject {
         findings.filter(\.cleans) + servers.filter { v in !findings.contains { $0.id == "server-\(v.pid)" } }.map { v in
             Finding(id: "list-\(v.pid)", title: "\(v.name) in \(v.project) on port \(portList(v.ports))",
                     detail: "Up for \(duration(v.age)), \(v.connected ? "in use" : "not in use").", button: "Stop", action: .stopServer(v))
+        } + hiddenRows.compactMap { h in
+            h.stop.map { f in var f = f; f.title = "\(h.name), running without a window"; return f }
         }
     }
 
@@ -213,6 +230,7 @@ final class Model: ObservableObject {
         let o: Origin? = switch f.action {
         case .stopServer(let v): origins[v.pid]
         case .stopLeftover(let l): l.origin
+        case .stopHidden(let h): h.origin
         default: nil
         }
         return o.map { $0.agentPID == caller && caller != 0 ? "you" : $0.agent + ($0.ended ? " (session ended)" : "") } ?? ""
@@ -291,14 +309,18 @@ final class Model: ObservableObject {
         guard !measuring else { return }
         measuring = true
         let sensors = sensors, watching = watching || (upload ?? 0) >= Limits.upload
+        let known = memoryProcs
         Task {
-            var (r, usage) = await Task.detached {
-                var r = sensors.read(findNetworkApp: watching)
-                let usage = Sensors.usage()
-                r.topMemory = Sensors.topMemory(usage)
-                return (r, usage)
+            var (r, usage, memory) = await Task.detached {
+                let r = sensors.read(findNetworkApp: watching), usage = Sensors.usage()
+                return (r, usage, Sensors.memory(usage, known: known))
             }.value
             let now = Date()
+            memoryUsers = memoryTracker.update(memory.use, now: now)
+            memoryProcs = memory.procs
+            r.topMemory = memoryUsers.first.map { "\($0.name), \(gb($0.memory))" }
+            tight = TightMoment.update(tight, pressure: r.pressure, users: memoryUsers, now: now)
+            squeezed = average(squeezed, squeeze(r.pressure), elapsed: measured.map { now.timeIntervalSince($0) } ?? 0)
             let result = cpuTracker.update(usage, now: now)
             r.topCPU = result.top
             busy = result.busy
@@ -320,9 +342,9 @@ final class Model: ObservableObject {
     }
 
     func rescore() {
-        // Swap, CPU and upload are already in the readings, so only cleanup items count as leftovers.
-        let leftovers = findings.filter { $0.cleans || $0.action == .openStorage }.count
-        let h = MoppyCore.health(reading, cpu: cpu ?? 0, gpu: gpu ?? 0, leftovers: leftovers)
+        // Swap, CPU and upload are already in the readings, and a full disk doesn't slow your Mac, so only things still running count.
+        let leftovers = findings.filter { $0.cleans && !$0.isDisk }.count
+        let h = MoppyCore.health(reading, cpu: cpu ?? 0, gpu: gpu ?? 0, squeezed: squeezed ?? 0, leftovers: leftovers)
         health = h
         onScore(h)
     }
@@ -344,6 +366,7 @@ final class Model: ObservableObject {
                 // Without the service list, a service could look like a dev server.
                 if !s.services.isEmpty { s.servers = System.servers(s.procs, services: s.services) }
                 s.docker = System.docker(s.procs)
+                s.windows = System.windows()
                 s.projects = System.projects(s.procs)
                 s.crashes = System.recentCrashes()
                 s.broken = System.brokenItems()
@@ -380,9 +403,10 @@ final class Model: ObservableObject {
             s.uploader = reading.topNetwork
             // Comparing everything with the rules takes a while, so it's kept away from the thread that draws.
             let ready = s
-            let (found, sessions, tools) = await Task.detached {
-                (evaluate(ready), agentWork(ready), ready.procs.reduce(into: Set<String>()) { $0.formUnion(RuleBook.names(for: $1)) })
+            let (found, unseen, sessions, tools) = await Task.detached {
+                (evaluate(ready), MoppyCore.hidden(ready), agentWork(ready), ready.procs.reduce(into: Set<String>()) { $0.formUnion(RuleBook.names(for: $1)) })
             }.value
+            hidden = isOn(.simulators) ? unseen : []
             work = sessions
             runningTools = tools
             scanning = false
@@ -431,12 +455,43 @@ final class Model: ObservableObject {
                     try? await Task.sleep(for: .milliseconds(850))
                     findings.removeAll { $0.id == f.id }
                     if case .stopServer(let v) = f.action { servers.removeAll { $0.pid == v.pid } }
+                    hidden.removeAll { $0.id == f.id }
                     done = nil
                 }
                 working = nil
+                measure()
                 scan()
             }
         }
+    }
+
+    // MARK: Memory
+
+    /// The biggest users of memory, each with a way to free it if there is a safe one.
+    var memoryRows: [(user: MemoryUser, action: Finding?)] {
+        memoryUsers.filter { $0.memory >= 200 << 20 }.prefix(6).map { ($0, memoryAction($0)) }
+    }
+
+    private func memoryAction(_ u: MemoryUser) -> Finding? {
+        if let sample = sampleActions[u.name] { return sample }
+        func offer(_ button: String, _ confirm: String, _ action: Action) -> Finding {
+            Finding(id: "mem-\(u.name)", title: u.name, detail: "", button: button, confirm: confirm, action: action)
+        }
+        if u.name == simulatorGroup {
+            // With several on, the total doesn't belong to one of them.
+            let on = Set(memoryProcs.values.compactMap(\.simulatorID))
+            return on.count == 1 ? offer("Shut down", "Shut it down? Check that no agent is testing on it.", .shutDownSimulator(on.first!)) : nil
+        }
+        guard let app = NSWorkspace.shared.runningApplications.first(where: {
+            // Menu bar apps count too, but not the background parts of macOS.
+            ($0.activationPolicy == .regular || ($0.bundleURL?.path.contains("/Applications/") == true && $0.bundleURL?.path.hasPrefix("/System/") == false)) && $0.bundleURL?.deletingPathExtension().lastPathComponent == u.name
+        }), let id = app.bundleIdentifier, id != "com.apple.finder", id != Bundle.main.bundleIdentifier, let folder = app.bundleURL?.path else { return nil }
+        let agents = agentsInside(folder, Array(memoryProcs.values))
+        let warning = agents == 0 ? "" : " \(agents) agent session\(agents == 1 ? "" : "s") running in it will stop."
+        if id == "com.google.Chrome" {
+            return offer("Restart", "Restart it? Your tabs come back, but unsaved forms are lost and remote debugging disconnects." + warning, .restartChrome)
+        }
+        return offer("Quit", "Quit it? Save your work first." + warning, .quitApp(id))
     }
 
     struct Outcome { var text: String?, worked = false, undo: Undo? }
@@ -456,6 +511,7 @@ final class Model: ObservableObject {
         case .stopCustom(let name, let pids): return ended(myRules.first { $0.name == name }.map { System.stopCustom($0, pids) } ?? .changed, name)
         case .stopLeftover(let l): let r = System.stop(l); return ended(r.result, l.name, r.launches)
         case .stopServer(let v): let r = System.stop(v); return ended(r.result, "\(v.name) in \(v.project)", r.launches)
+        case .stopHidden(let h): let r = System.stop(h); return ended(r.result, h.name, r.launches)
         case .stopAgent(let a): return ended(System.stop(a), a.name + (a.project.map { " in \($0)" } ?? ""))
         case .shutDownSimulator(let id):
             let name = System.simulators().first { $0.id == id }?.name ?? "the simulator"
@@ -550,6 +606,7 @@ final class Model: ObservableObject {
         UserDefaults.standard.set(Array(off), forKey: "featuresOff")
         findings.removeAll { !isOn(Feature.of($0)) }
         if f == .servers, !on { servers = [] }
+        if f == .simulators, !on { hidden = [] }
         scan()
     }
 

@@ -23,11 +23,13 @@ A Mac can't tell whether another program has failed. So Moppy looks for evidence
 
 ## Score
 
-The menu bar shows a score out of 100 for how strained your Mac is. Swap, memory pressure, heat and leftovers lower it. So do CPU and GPU use, but only as five-minute averages, so a quick build doesn't.
+The menu bar shows a score out of 100 for how strained your Mac is. Swap, heat and leftovers that are still running lower it. So do macOS's memory warnings, CPU and GPU use, but only as five-minute averages, so a quick build doesn't. Things that only take up disk space don't count.
 
 The dots show the same thing. They line up when your Mac is calm, and drift apart as the score drops.
 
 Open the panel for live memory, CPU, GPU and network use, with the busiest app for each where macOS reports it.
+
+When memory is tight, the panel lists what's using the most, what has just grown, and a button to quit an app, restart Chrome or shut down a simulator. Click **Memory** to see the list at any time. The sizes include memory that macOS has compressed or swapped, so they can add up to more than your Mac has.
 
 ## What it does
 
@@ -53,7 +55,8 @@ With one click:
 - Move old git worktrees to the Trash. They must be unused for a week, with everything committed. Moppy can search your whole home folder for git projects, or one folder you choose.
 - Close Chrome tabs you haven't opened for 3 days. This is off until you turn it on in Settings, and Moppy never stores page addresses.
 - Quit an app that's still open but hasn't been in front for 2 days, if it uses over 300 MB.
-- Shut down a simulator that has been on for over 6 hours.
+- Shut down a simulator that has been on for over 6 hours, or for 1 hour if it has no window and nothing is connected to it.
+- Stop anything running without a window: simulators with the Simulator app closed, Android emulators, headless browsers and other programs started as headless. The panel lists them all, with their memory and who started them. It lists virtual machines too, but can't stop those.
 - Delete a simulator created after Moppy was set up.
 - Restart Chrome when it uses more than 8 GB.
 - Remove login items whose program no longer exists.

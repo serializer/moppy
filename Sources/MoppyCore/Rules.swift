@@ -67,6 +67,8 @@ public struct Snapshot {
     public var worktrees = WorktreeReport()
     public var staleTabs: [Tab] = []
     public var memorySaver = true
+    /// Processes that own a window.
+    public var windows: Set<Int32> = []
     public var limits = LimitSet()
     public init() {}
 }
@@ -85,6 +87,7 @@ public indirect enum Action: Equatable {
     case stopLeftover(Leftover)
     case quitApp(String)
     case stopServer(Server)
+    case stopHidden(Hidden)
     case stopContainer(String)
     case stopHelpers([Int32])
     case stopAgent(Agent)
@@ -239,11 +242,15 @@ public func evaluate(_ s: Snapshot) -> [Finding] {
     }
 
     if !building {
-        for p in s.procs where p.age >= s.limits[.simulators] {
+        let unseen = hidden(s)
+        for p in s.procs {
             guard let id = p.simulatorID else { continue }
+            // One you can't see, with nothing connected to it, is easy to forget.
+            let h = unseen.first { $0.id == "hidden-\(id)" }, forgotten = h != nil && h?.user == nil
+            guard p.age >= (forgotten ? min(3600, s.limits[.simulators]) : s.limits[.simulators]) else { continue }
             let name = s.simulators.first { $0.id == id }?.name ?? "Simulator"
             out.append(Finding(id: "sim-\(id)", title: "\(name) has been on for \(duration(p.age))",
-                               detail: "Check that no agent is testing on it.",
+                               detail: (h.map { "It has no window and is using \(size($0.memory)). " + ($0.user.map { "\($0) is connected to it. " } ?? "") } ?? "") + "Check that no agent is testing on it.",
                                button: "Shut down", action: .shutDownSimulator(id)))
         }
     }

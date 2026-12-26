@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Builds Moppy and installs it in ~/Applications, or in the folder given. Extra arguments go to `swift build`.
-VERSION=0.1.3
+VERSION=0.1.4
 set -e
 cd "${0:a:h}"
 TO=${1:-~/Applications}

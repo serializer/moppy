@@ -19,14 +19,15 @@ public enum System {
         return String(decoding: data, as: UTF8.self)
     }
 
-    public static func processes() -> [Proc] {
-        let user = "\(getuid())"
+    /// Your own processes, or only the ones with these numbers.
+    public static func processes(only pids: [Int32]? = nil) -> [Proc] {
+        let which = pids.map { ["-p", $0.map(String.init).joined(separator: ",")] } ?? ["-U", "\(getuid())", "-x"]
         var paths: [Int32: String] = [:]
-        for line in run("/bin/ps", ["-U", user, "-xo", "pid=,comm="]).split(separator: "\n") {
+        for line in run("/bin/ps", which + ["-o", "pid=,comm="]).split(separator: "\n") {
             let f = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
             if f.count == 2, let pid = Int32(f[0]) { paths[pid] = f[1].trimmingCharacters(in: .whitespaces) }
         }
-        return run("/bin/ps", ["-U", user, "-xo", "pid=,ppid=,etime=,command="]).split(separator: "\n").compactMap { line in
+        return run("/bin/ps", which + ["-o", "pid=,ppid=,etime=,command="]).split(separator: "\n").compactMap { line in
             let f = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
             guard f.count == 4, let pid = Int32(f[0]), let parent = Int32(f[1]), let path = paths[pid] else { return nil }
             let (mem, cpu) = usage(pid)

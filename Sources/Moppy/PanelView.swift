@@ -11,6 +11,9 @@ struct PanelView: View {
     @State private var listHeight = 0.0
     /// Goes up when the pointer enters or leaves the panel, which keeps the dots moving.
     @State private var interest = 0
+    /// Set once you open or close the memory list yourself. Until then it opens when memory matters.
+    @State private var memoryChoice: Bool?
+    private var showsMemory: Bool { memoryChoice ?? model.memoryMatters }
     @Environment(\.accessibilityReduceMotion) private var still
 
     static let width = 360.0, margin = 24.0
@@ -36,8 +39,10 @@ struct PanelView: View {
         .modifier(Surface(shape: shape, flat: fixed != nil))
         .animation(spring, value: model.findings)
         .animation(spring, value: model.servers.map(\.id))
+        .animation(spring, value: model.hiddenRows.map(\.id))
         .animation(spring, value: model.asks.waiting.map(\.id))
         .animation(spring, value: model.done)
+        .animation(spring, value: showsMemory)
         .animation(.easeInOut(duration: 0.6), value: tone)
         .padding(Self.margin)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { resized($0) }
@@ -77,7 +82,15 @@ struct PanelView: View {
         let r = model.reading, h = Array(model.history.suffix(40))
         let traffic = h.map { $0.down + $0.up }
         return VStack(spacing: 9) {
-            reading("Memory", "\(percent(r.memory))", h.map(\.memory), 1, r.topMemory)
+            Button { memoryChoice = !showsMemory } label: {
+                HStack(spacing: 6) {
+                    reading("Memory", "\(percent(r.memory))", h.map(\.memory), 1, model.memoryUsers.first?.name)
+                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(showsMemory ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help(showsMemory ? "Hide what's using memory" : "Show what's using memory")
+            .accessibilityHint(showsMemory ? "Hides what's using memory" : "Shows what's using memory")
             reading("Swap", gb(r.swap), h.map { Double($0.swap) / Double($0.ram) }, 0.5, nil)
             reading("CPU", percent(r.cpu), h.map(\.cpu), 1, r.topCPU)
             reading("GPU", percent(r.gpu), h.map(\.gpu), 1, nil)
@@ -105,8 +118,17 @@ struct PanelView: View {
             ForEach(model.asks.waiting) { a in
                 VStack(spacing: 0) { line; askRow(a) }.transition(leaving)
             }
-            ForEach(model.findings) { f in
-                VStack(spacing: 0) { line; FindingRow(model: model, f: f, tone: tone, fixed: fixed != nil).padding(.horizontal, 20) }.transition(leaving)
+            if showsMemory {
+                MemoryList(model: model, tone: tone).padding(.horizontal, 20).padding(.vertical, 16).overlay(alignment: .top) { line }.transition(.opacity)
+            }
+            ForEach(model.findings.filter { !$0.isDisk }) { row($0) }
+            if model.findings.contains(where: \.isDisk) {
+                VStack(spacing: 0) {
+                    line
+                    DiskTitle().padding(.horizontal, 20).padding(.top, 16)
+                }
+                .transition(leaving)
+                ForEach(Array(model.findings.filter(\.isDisk).enumerated()), id: \.element.id) { n, f in row(f, lined: n > 0) }
             }
             if model.findings.isEmpty, model.asks.waiting.isEmpty {
                 VStack(spacing: 0) {
@@ -120,6 +142,9 @@ struct PanelView: View {
                 VStack(alignment: .leading, spacing: 12) { ForEach(model.paused) { PausedRow(model: model, p: $0) } }
                     .padding(.horizontal, 20).padding(.vertical, 16).overlay(alignment: .top) { line }.transition(leaving)
             }
+            if !model.hiddenRows.isEmpty {
+                HiddenList(model: model, tone: tone).padding(.horizontal, 20).padding(.vertical, 16).overlay(alignment: .top) { line }.transition(leaving)
+            }
             if !model.servers.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Dev servers").font(.system(size: 13, weight: .semibold))
@@ -129,6 +154,14 @@ struct PanelView: View {
                 .overlay(alignment: .top) { line }
             }
         }
+    }
+
+    private func row(_ f: Finding, lined: Bool = true) -> some View {
+        VStack(spacing: 0) {
+            if lined { line }
+            FindingRow(model: model, f: f, tone: tone, fixed: fixed != nil).padding(.horizontal, 20)
+        }
+        .transition(leaving)
     }
 
     private var line: some View { Rectangle().fill(.primary.opacity(0.08)).frame(height: 1).padding(.horizontal, 20) }
@@ -322,6 +355,7 @@ struct FindingRow: View {
         case .stopLeftover: "moon.zzz"
         case .quitApp: f.id == "docker" ? "shippingbox" : "macwindow"
         case .stopServer: "network"
+        case .stopHidden: "eye.slash"
         case .stopContainer: "shippingbox"
         case .stopHelpers, .stopCustom: "hammer"
         case .stopAgent: "terminal"

@@ -80,7 +80,10 @@ enum Preview {
         }
         m.reading = m.history.last!
         let reason = score >= 80 ? "Everything is running normally." : score >= 60 ? "Memory has spilled to disk." : "Memory is running out."
-        m.health = Health(score: score, label: score >= 80 ? "Good" : score >= 60 ? "Fair" : "Strained", reason: reason)
+        m.health = Health(score: score, label: score >= 80 ? "Good" : score >= 60 ? "Fair" : "Strained", reason: reason, memoryCost: score < 60 ? 40 : 0)
+        m.memoryUsers = [MemoryUser(name: "Browser", memory: 4_500_000_000, change: 1_300_000_000), MemoryUser(name: "Gradle", memory: 3_330_000_000),
+                         MemoryUser(name: "Claude Code", memory: 1_400_000_000), MemoryUser(name: "Editor", memory: 900_000_000)]
+        for (name, button) in [("Browser", "Restart"), ("Editor", "Quit")] { m.sampleActions[name] = Finding(id: "mem-\(name)", title: name, detail: "", button: button, confirm: "", action: .none) }
         if score < 80 || cleaned == false && score == 92 {
             m.findings = [Finding(id: "gradle", title: "Idle Gradle is holding 3.1 GB", detail: "No build is running. The next build starts a little slower.",
                                   button: "Stop Gradle", action: .stop([]))]
@@ -92,6 +95,7 @@ enum Preview {
         m.servers = MoppyCore.servers([Proc(pid: 5, age: 7200, command: "/bin/node /x/vite", path: "/bin/node")],
                                      sockets: [5: Sockets(ports: [5173], open: [5173: [9]])], services: [], folders: [5: "/h/shop"], home: "/h")
         m.origins = [5: Origin(agent: "Claude Code")]
+        if score < 60 { m.hidden = [Hidden(kind: .simulator("A"), name: "iPhone 17 Pro", pid: 6, pids: [6], memory: 2_900_000_000, age: 20_000, user: nil, origin: Origin(agent: "Codex"))] }
         return m
     }
 

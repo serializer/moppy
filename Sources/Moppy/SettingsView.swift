@@ -212,16 +212,26 @@ private struct Overview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
             Timeline(history: model.history, color: tone.color).rise(0)
+            if model.memoryMatters { MemoryList(model: model, tone: tone, large: true).rise(1) }
             VStack(alignment: .leading, spacing: 0) {
-                SectionTitle(model.findings.isEmpty ? "Nothing needs your attention" : "Worth a look").rise(1)
-                ForEach(Array(model.findings.enumerated()), id: \.element.id) { n, f in
-                    FindingRow(model: model, f: f, tone: tone)
-                        .overlay(alignment: .bottom) { Rectangle().fill(.primary.opacity(0.07)).frame(height: 1) }
-                        .rise(n + 2).transition(.opacity.combined(with: .offset(x: 40)))
+                let now = model.findings.filter { !$0.isDisk }, disk = model.findings.filter(\.isDisk)
+                if !now.isEmpty || disk.isEmpty { SectionTitle(now.isEmpty ? "Nothing needs your attention" : "Worth a look").rise(1) }
+                ForEach(Array(now.enumerated()), id: \.element.id) { n, f in row(f, n + 2) }
+                if !disk.isEmpty {
+                    DiskTitle(large: true).padding(.top, now.isEmpty ? 0 : 26).rise(now.count + 2)
+                    ForEach(Array(disk.enumerated()), id: \.element.id) { n, f in row(f, now.count + n + 3) }
                 }
             }
             .animation(.spring(duration: 0.45), value: model.findings)
+            if !model.hiddenRows.isEmpty { HiddenList(model: model, tone: tone, large: true).rise(3) }
+            if !model.memoryMatters { MemoryList(model: model, tone: tone, large: true).rise(3) }
         }
+    }
+
+    private func row(_ f: Finding, _ n: Int) -> some View {
+        FindingRow(model: model, f: f, tone: tone)
+            .overlay(alignment: .bottom) { Rectangle().fill(.primary.opacity(0.07)).frame(height: 1) }
+            .rise(n).transition(.opacity.combined(with: .offset(x: 40)))
     }
 }
 
