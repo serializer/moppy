@@ -14,4 +14,9 @@ final class FeatureTests: XCTestCase {
     func testConnectCommandsQuoteThePath() {
         XCTAssertEqual(AgentLink.codex.command(app: "/A b/it's"), "codex mcp add moppy -- '/A b/it'\\''s' --mcp")
     }
+
+    func testAgentLinkSurvivesAnUpgrade() {
+        XCTAssertEqual(AgentLink.lasting("/opt/homebrew/Cellar/moppy/0.1.0/Moppy.app/Contents/MacOS/Moppy"), "/opt/homebrew/opt/moppy/Moppy.app/Contents/MacOS/Moppy")
+        XCTAssertEqual(AgentLink.lasting("/Applications/Moppy.app/Contents/MacOS/Moppy"), "/Applications/Moppy.app/Contents/MacOS/Moppy")
+    }
 }

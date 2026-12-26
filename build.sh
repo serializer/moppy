@@ -1,10 +1,11 @@
 #!/bin/zsh
-# Builds Moppy and installs it in ~/Applications.
+# Builds Moppy and installs it in ~/Applications, or in the folder given. Extra arguments go to `swift build`.
 set -e
 cd "${0:a:h}"
-swift build -c release
+TO=${1:-~/Applications}
+swift build -c release ${@:2}
 A=dist/Moppy.app
-mkdir -p $A/Contents/MacOS $A/Contents/Resources ~/Applications
+mkdir -p $A/Contents/MacOS $A/Contents/Resources $TO
 cp .build/release/Moppy $A/Contents/MacOS/Moppy
 .build/release/Moppy --iconset dist/Moppy.iconset
 iconutil -c icns dist/Moppy.iconset -o $A/Contents/Resources/Moppy.icns
@@ -17,7 +18,7 @@ cat > $A/Contents/Info.plist <<'P'
 <key>CFBundleExecutable</key><string>Moppy</string>
 <key>CFBundleIconFile</key><string>Moppy</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
@@ -37,5 +38,5 @@ cat > $A/Contents/Info.plist <<'P'
 </dict></plist>
 P
 codesign --force -s - $A
-ditto $A ~/Applications/Moppy.app
-echo "Installed ~/Applications/Moppy.app"
+ditto $A $TO/Moppy.app
+echo "Installed $TO/Moppy.app"

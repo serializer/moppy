@@ -121,16 +121,14 @@
 <section class="install" id="install" data-scene="mark">
   <div class="wrap split">
     <div><h2>Install Moppy</h2>
-      <p>You need Xcode and macOS 14 or later. There's no ready-made download yet, so your Mac builds it.</p>
-      <div class="code"><code id="cmd">git clone https://github.com/serializer/moppy
-cd moppy
-./build.sh
-open ~/Applications/Moppy.app</code><button type="button" class="btn small" data-copy="cmd">Copy commands</button></div>
+      <p>You need Xcode and macOS 14 or later. Homebrew builds Moppy on your Mac, and the second command opens it.</p>
+      <div class="code"><code id="cmd">brew install serializer/tap/moppy
+moppy</code><button type="button" class="btn small" data-copy="cmd">Copy commands</button></div>
       <p class="fine">Moppy sends nothing about your Mac anywhere. With the optional disk cleaner Mole installed, it asks Homebrew once a day for the newest version.</p></div>
   </div>
 </section>
 </main>
-<footer><div class="wrap"><p>Moppy is on <a href="https://github.com/serializer/moppy">GitHub</a>. Set in Doto, Figtree and Geist Mono.</p><p>Clearing caches uses <a href="https://github.com/tw93/Mole">Mole</a>, a separate project.</p></div></footer>
+<footer><div class="wrap"><p>Moppy is open source under the <a href="https://github.com/serializer/moppy/blob/main/LICENSE">MIT license</a>. Set in Doto, Figtree and Geist Mono.</p><p>Clearing caches uses <a href="https://github.com/tw93/Mole">Mole</a>, a separate project.</p></div></footer>
 <p class="sr" id="say" role="status"></p>
 <script src="site.js"></script>
 </body>

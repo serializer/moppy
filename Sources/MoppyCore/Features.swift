@@ -74,6 +74,11 @@ public enum AgentLink: String, CaseIterable, Identifiable {
         return self == .claude ? "claude mcp add moppy --scope user -- \(quoted) --mcp" : "codex mcp add moppy -- \(quoted) --mcp"
     }
 
+    /// Homebrew keeps each version in its own folder and removes old ones. This gives the path that stays the same.
+    public static func lasting(_ path: String) -> String {
+        path.replacingOccurrences(of: "/Cellar/([^/]+)/[^/]+/", with: "/opt/$1/", options: .regularExpression)
+    }
+
     private static let setPath = "export PATH=\"$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"; "
 
     public func isInstalled() -> Bool { !System.run("/bin/zsh", ["-lc", Self.setPath + "command -v \(rawValue)"]).isEmpty }

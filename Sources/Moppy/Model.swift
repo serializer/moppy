@@ -551,7 +551,7 @@ final class Model: ObservableObject {
     // MARK: Coding agents
 
     @Published var links: [AgentLink: LinkState] = [:]
-    var executable: String { Bundle.main.executablePath ?? CommandLine.arguments[0] }
+    var executable: String { AgentLink.lasting(Bundle.main.executablePath ?? CommandLine.arguments[0]) }
 
     func refreshLinks() {
         for a in AgentLink.allCases {

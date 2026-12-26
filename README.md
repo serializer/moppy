@@ -128,6 +128,15 @@ Agents can clean up only items Moppy has found, not any process they name, and n
 You need macOS 14 or later and Xcode. [Mole](https://github.com/tw93/Mole) is optional: only clearing caches and browsing your disk use it.
 
 ```sh
+brew install serializer/tap/moppy
+moppy
+```
+
+Homebrew builds it on your Mac. `moppy` opens the app. To build it yourself instead:
+
+```sh
+git clone https://github.com/serializer/moppy
+cd moppy
 ./build.sh
 open ~/Applications/Moppy.app
 ```
@@ -169,3 +178,7 @@ swift test
 dist/Moppy.app/Contents/MacOS/Moppy --report          # print findings as if everything were idle, change nothing
 dist/Moppy.app/Contents/MacOS/Moppy --render out      # draw the panel in each state, with made-up data
 ```
+
+## License
+
+Moppy is available under the [MIT License](LICENSE). The website's fonts are under the [SIL Open Font License](docs/fonts/LICENSES.txt).
