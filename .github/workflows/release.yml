@@ -9,12 +9,9 @@ permissions:
 concurrency:
   group: release
 jobs:
-  test:
-    uses: ./.github/workflows/test.yml
   release:
-    needs: test
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: write
     env:
@@ -29,6 +26,8 @@ jobs:
         run: |
           version=$(sed -n 's/^VERSION=//p' build.sh)
           [ "v$version" = "$TAG" ] || { echo "::error::build.sh says $version, but the tag is $TAG"; exit 1; }
+      - name: Run the tests
+        run: swift test
       - name: Point the formula at the new version
         run: |
           brew tap serializer/tap
