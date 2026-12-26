@@ -16,7 +16,7 @@ struct PanelView: View {
     private var showsMemory: Bool { memoryChoice ?? model.memoryMatters }
     @Environment(\.accessibilityReduceMotion) private var still
 
-    static let width = 360.0, margin = 24.0
+    static let width = 360.0, smallWidth = 290.0, margin = 24.0
     private let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
     private var tone: Tone { Tone(score: model.health?.score ?? 100) }
     private var spring: Animation { still ? .easeOut(duration: 0.15) : .spring(duration: 0.45, bounce: 0.18) }
@@ -24,17 +24,28 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             hero
-            readings.padding(.horizontal, 20).padding(.bottom, 18)
-            if fixed == nil {
-                ScrollView { list.onGeometryChange(for: Double.self) { $0.size.height } action: { listHeight = $0 } }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: min(listHeight, 380))
+            if model.expanded {
+                Group {
+                    readings.padding(.horizontal, 20).padding(.bottom, 18)
+                    if fixed == nil {
+                        ScrollView {
+                            list.onGeometryChange(for: Double.self) { $0.size.height } action: { h in
+                                if listHeight == 0 { withAnimation(spring) { listHeight = h } } else { listHeight = h }
+                            }
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .frame(height: min(listHeight, 380))
+                    } else {
+                        list
+                    }
+                    footer
+                }
+                .frame(width: Self.width).transition(.opacity)
             } else {
-                list
+                small.frame(width: Self.smallWidth).transition(.opacity)
             }
-            footer
         }
-        .frame(width: Self.width)
+        .frame(width: model.expanded ? Self.width : Self.smallWidth, alignment: .top)
         .onHover { _ in interest += 1 }
         .modifier(Surface(shape: shape, flat: fixed != nil))
         .animation(spring, value: model.findings)
@@ -43,36 +54,80 @@ struct PanelView: View {
         .animation(spring, value: model.asks.waiting.map(\.id))
         .animation(spring, value: model.done)
         .animation(spring, value: showsMemory)
+        .animation(spring, value: model.expanded)
         .animation(.easeInOut(duration: 0.6), value: tone)
         .padding(Self.margin)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { resized($0) }
         .onExitCommand(perform: close)
     }
 
+    // MARK: Small
+
+    /// Only how much there is to do. Anything waiting for your answer still shows in full.
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(model.asks.waiting) { a in VStack(spacing: 0) { line; askRow(a) }.transition(leaving) }
+            ForEach(model.findings.filter { $0.id.hasPrefix("auto-") }) { row($0) }
+            line
+            Button { model.expanded = true } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(count).font(.system(size: 13, weight: .semibold)).contentTransition(.numericText())
+                        if let also { Text(also).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 20).padding(.vertical, 14).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help("Show everything").accessibilityHint("Shows everything")
+        }
+    }
+
+    private var count: String {
+        let n = model.findings.count
+        return n == 0 ? "Nothing needs your attention" : "\(n) thing\(n == 1 ? "" : "s") to look at"
+    }
+
+    private var also: String? {
+        if model.memoryMatters, let u = model.memoryUsers.first { return "\(u.name) is using the most memory, \(size(u.memory))." }
+        let hidden = model.hiddenRows.count, servers = model.servers.count
+        let parts = (servers > 0 ? ["\(servers) dev server\(servers == 1 ? "" : "s")"] : []) + (hidden > 0 ? ["\(hidden) without a window"] : [])
+        return parts.isEmpty ? nil : "Running: " + parts.joined(separator: ", ")
+    }
+
     // MARK: Score
 
     private var hero: some View {
-        let score = model.health?.score
+        let score = model.health?.score, large = model.expanded
         return ZStack(alignment: .bottomLeading) {
             DotFieldView(disorder: Double(100 - (score ?? 100)) / 100, sweeps: model.sweeps, color: tone.color,
                          visible: model.shown, interest: interest, fixed: fixed)
             VStack(alignment: .leading, spacing: 0) {
                 Text(score.map(String.init) ?? "–")
-                    .font(.system(size: 64, weight: .semibold, design: .rounded)).monospacedDigit().tracking(-2)
+                    .font(.system(size: large ? 64 : 46, weight: .semibold, design: .rounded)).monospacedDigit().tracking(large ? -2 : -1.4)
                     .contentTransition(.numericText(value: Double(score ?? 0)))
                     .animation(spring, value: score)
                 Text(model.health?.label ?? "Checking").font(.system(size: 15, weight: .semibold)).foregroundStyle(tone.color)
                 Text(model.health?.reason ?? "Taking the first readings.")
                     .font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 2)
             }
-            .padding(.horizontal, 20).padding(.bottom, 18)
+            .padding(.horizontal, 20).padding(.bottom, large ? 18 : 14)
             .allowsHitTesting(false)
             .accessibilityElement(children: .combine)
         }
-        .frame(height: 164)
+        .frame(height: large ? 164 : 122)
+        .contentShape(Rectangle())
+        .onTapGesture { if !large { model.expanded = true } }
         .overlay(alignment: .topTrailing) {
-            Button(action: close) { Image(systemName: "xmark") }
-                .buttonStyle(IconButtonStyle()).padding(10).accessibilityLabel("Close")
+            HStack(spacing: 0) {
+                if large {
+                    Button { model.expanded = false } label: { Image(systemName: "chevron.up") }
+                        .buttonStyle(IconButtonStyle()).help("Show less").accessibilityLabel("Show less").transition(.opacity)
+                }
+                Button(action: close) { Image(systemName: "xmark") }.buttonStyle(IconButtonStyle()).help("Close").accessibilityLabel("Close")
+            }
+            .padding(10)
         }
     }
 
@@ -289,7 +344,16 @@ struct FindingRow: View {
     var tone: Tone
     var fixed = false
     @State private var asking = false
+    /// The worktree list is open, and the ones ticked in it.
+    @State private var opened = false
+    @Environment(\.opensReviews) private var opensReviews
+    private var reviewing: Bool { opened || opensReviews }
+    @State private var chosen: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var still
+
+    /// Worktrees are chosen one by one. Everything else is one action.
+    private var worktrees: [Worktree] { if case .trashWorktrees(let list) = f.action { list } else { [] } }
+    private var picked: Finding { worktrees.isEmpty ? f : f.only(chosen) }
 
     private func change(_ on: Bool) { withAnimation(still ? .easeOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.15)) { asking = on } }
 
@@ -307,10 +371,13 @@ struct FindingRow: View {
                 Text(f.title).font(.system(size: 13, weight: .semibold))
                 Text(asking ? f.confirm ?? "" : f.detail).font(.system(size: 12)).foregroundStyle(.secondary)
                     .contentTransition(.opacity)
+                if reviewing { WorktreePicker(list: worktrees, chosen: $chosen, color: tone.color).disabled(asking || model.working != nil).padding(.top, 8).transition(.opacity) }
                 HStack(spacing: 8) {
-                    if let label = f.button {
+                    if !worktrees.isEmpty, !reviewing {
+                        Button("Review") { withAnimation(still ? .easeOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.15)) { opened = true } }.buttonStyle(PillStyle(kind: .primary))
+                    } else if let label = worktrees.isEmpty ? f.button : trashLabel {
                         Button {
-                            if f.confirm != nil, !asking { change(true) } else { change(false); model.perform(f) }
+                            if f.confirm != nil, !asking { change(true) } else { change(false); model.perform(picked); chosen = [] }
                         } label: {
                             HStack(spacing: 6) {
                                 if model.working == f.id, !done { ProgressView().controlSize(.mini) }
@@ -318,13 +385,14 @@ struct FindingRow: View {
                             }
                         }
                         .buttonStyle(PillStyle(kind: asking ? .danger : .primary))
+                        .disabled(!worktrees.isEmpty && picked.worktrees.isEmpty)
                     }
                     if asking, case .stopLeftover(let l) = f.action {
                         Button("Always stop") { change(false); model.alwaysStop(l, f) }.buttonStyle(PillStyle(kind: .quiet))
                             .help("Stops it now, and by itself whenever it's left behind again.")
                     }
-                    Button(asking ? "Cancel" : canKeep(f) ? "Keep" : "Not today") {
-                        if asking { change(false) } else { model.snooze(f) }
+                    Button(asking ? "Cancel" : reviewing ? "Close" : canKeep(f) ? "Keep" : "Not today") {
+                        if asking { change(false) } else if reviewing { withAnimation(.easeOut(duration: 0.2)) { opened = false; chosen = [] } } else { model.snooze(f) }
                     }
                     .buttonStyle(PillStyle(kind: .quiet))
                     if let link = f.link, !asking {
@@ -341,6 +409,11 @@ struct FindingRow: View {
         .opacity(done ? 0.6 : 1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 16)
+    }
+
+    private var trashLabel: String {
+        let list = picked.worktrees
+        return list.isEmpty ? "Move to Trash" : "Move \(list.count) to Trash, \(size(list.reduce(0) { $0 + $1.size }))"
     }
 
     private func symbol(_ f: Finding) -> String {
@@ -371,6 +444,37 @@ struct FindingRow: View {
         switch f.action {
         case .deleteSimulator, .stopLeftover: true
         default: false
+        }
+    }
+}
+
+/// Old worktrees to tick, the biggest first. None are ticked at the start.
+private struct WorktreePicker: View {
+    var list: [Worktree]
+    @Binding var chosen: Set<String>
+    var color: Color
+
+    var body: some View {
+        let all = Set(list.map(\.path)).isSubset(of: chosen)
+        VStack(alignment: .leading, spacing: 0) {
+            Button(all ? "Select none" : "Select all") { chosen = all ? [] : Set(list.map(\.path)) }
+                .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(color).padding(.bottom, 4)
+            ForEach(list) { w in
+                let on = chosen.contains(w.path)
+                Button { if on { chosen.remove(w.path) } else { chosen.insert(w.path) } } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 15)).foregroundStyle(on ? AnyShapeStyle(color) : AnyShapeStyle(.tertiary))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(w.name).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+                            Text("Unused for \(duration(w.inactive))").font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Text(size(w.size)).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 5).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help(w.path).accessibilityAddTraits(on ? .isSelected : [])
+            }
         }
     }
 }

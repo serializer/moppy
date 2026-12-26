@@ -177,16 +177,7 @@ public func evaluate(_ s: Snapshot) -> [Finding] {
                            action: .stopAgent(a)))
     }
 
-    let old = s.worktrees.removable
-    if !old.isEmpty {
-        let names = old.prefix(3).map(\.name).joined(separator: ", ") + (old.count > 3 ? " and \(old.count - 3) more" : "")
-        let kept = s.worktrees.unsaved == 0 ? "" : " \(s.worktrees.unsaved) with unsaved work \(s.worktrees.unsaved == 1 ? "isn't" : "aren't") included."
-        out.append(Finding(id: "worktrees", title: "\(old.count) old worktree\(old.count == 1 ? " is" : "s are") using \(size(old.reduce(0) { $0 + $1.size }))",
-                           detail: "Unused for \(Limit.worktrees.text(s.limits[.worktrees])) or more, with everything committed: \(names).\(kept)",
-                           button: "Move to Trash",
-                           confirm: "Branches and commits stay. Files git ignores, such as .env, go to the Trash too. Agent threads that used these folders will need new ones.",
-                           action: .trashWorktrees(old)))
-    }
+    if let f = worktreeFinding(s.worktrees, unused: s.limits[.worktrees]) { out.append(f) }
 
     if !s.staleTabs.isEmpty {
         let n = s.staleTabs.count, titles = s.staleTabs.prefix(3).map { "\u{201C}\($0.title.prefix(28))\u{201D}" }.joined(separator: ", ")

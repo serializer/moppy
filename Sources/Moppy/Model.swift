@@ -69,6 +69,12 @@ final class Model: ObservableObject {
     @Published var closesOutside = UserDefaults.standard.object(forKey: "closesOutside") as? Bool ?? true {
         didSet { UserDefaults.standard.set(closesOutside, forKey: "closesOutside") }
     }
+    /// Whether the panel opens with only the score and a count.
+    @Published var startsSmall = UserDefaults.standard.object(forKey: "startsSmall") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(startsSmall, forKey: "startsSmall") }
+    }
+    /// The panel is showing everything.
+    @Published var expanded = false
     private var popup = Popup(seen: UserDefaults.standard.dictionary(forKey: "popupSeen") as? [String: Date] ?? [:])
 
     /// Everything on show counts as seen, so it won't open the panel again.
@@ -444,13 +450,17 @@ final class Model: ObservableObject {
             let o = await Task.detached { await Model.carryOut(f, myRules) }.value
             running.remove(f.id)
             let result = o.text, cleaned = o.worked && f.cleans
-            if f.trashesWorktrees { worktrees.removable = []; worktreesChecked = nil }
+            let trashed = Set(f.worktrees.map(\.path))
+            if !trashed.isEmpty { worktrees.removable.removeAll { trashed.contains($0.path) }; worktreesChecked = nil }
             if let result { note(result, undo: o.undo) }
             if cleaned { sweeps += 1 }
             finish?(cleaned, result)
             if let i = automations.firstIndex(where: { f.id == "auto-\($0.id)" }) { automations[i].lastRun = Date() }
             if !f.automatic {
-                if cleaned {
+                if f.id == "worktrees", let rest = worktreeFinding(worktrees, unused: limits[.worktrees]), let i = findings.firstIndex(where: { $0.id == f.id }) {
+                    // Only some were chosen, so the others stay on the list.
+                    findings[i] = rest
+                } else if cleaned {
                     done = f.id
                     try? await Task.sleep(for: .milliseconds(850))
                     findings.removeAll { $0.id == f.id }
@@ -887,6 +897,7 @@ final class Model: ObservableObject {
         Task {
             let ok = await Task.detached { u.run() }.value
             undoing = nil
+            worktreesChecked = nil
             note(ok ? "Undid: \(e.text)" : "Couldn't undo: \(e.text)")
             scan()
         }
@@ -896,12 +907,5 @@ final class Model: ObservableObject {
 extension Finding {
 
     /// Whether the action itself frees something, rather than opening another app.
-    var trashesWorktrees: Bool {
-        switch action {
-        case .trashWorktrees: true
-        case .all(let list): list.contains(where: \.trashesWorktrees)
-        default: false
-        }
-    }
     var cleans: Bool { ![.none, .openActivityMonitor, .openStorage, .openMemorySaver, .showCrashes].contains(action) }
 }

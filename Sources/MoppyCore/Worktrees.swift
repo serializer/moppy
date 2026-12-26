@@ -1,7 +1,9 @@
 import Foundation
 
-public struct Worktree: Equatable {
+public struct Worktree: Equatable, Identifiable {
     public var repo: String, path: String, inactive: TimeInterval, size: UInt64
+    public var id: String { path }
+    public init(repo: String, path: String, inactive: TimeInterval, size: UInt64) { self.repo = repo; self.path = path; self.inactive = inactive; self.size = size }
     public var name: String { "\(URL(fileURLWithPath: repo).lastPathComponent)/\(URL(fileURLWithPath: path).lastPathComponent)" }
 }
 
@@ -11,6 +13,37 @@ public struct WorktreeReport: Equatable {
     /// Inactive, but with uncommitted changes or commits that aren't on any branch.
     public var unsaved = 0
     public init(removable: [Worktree] = [], unsaved: Int = 0) { self.removable = removable; self.unsaved = unsaved }
+}
+
+/// The biggest are listed first. You can trash some of them and keep the rest.
+public func worktreeFinding(_ r: WorktreeReport, unused: TimeInterval) -> Finding? {
+    let old = r.removable.sorted { ($0.size, $1.path) > ($1.size, $0.path) }
+    guard !old.isEmpty else { return nil }
+    let names = old.prefix(3).map(\.name).joined(separator: ", ") + (old.count > 3 ? " and \(old.count - 3) more" : "")
+    let kept = r.unsaved == 0 ? "" : " \(r.unsaved) with unsaved work \(r.unsaved == 1 ? "isn't" : "aren't") included."
+    return Finding(id: "worktrees", title: "\(old.count) old worktree\(old.count == 1 ? " is" : "s are") using \(size(old.reduce(0) { $0 + $1.size }))",
+                   detail: "Unused for \(Limit.worktrees.text(unused)) or more, with everything committed: \(names).\(kept)",
+                   button: "Move to Trash",
+                   confirm: "Branches and commits stay. Files git ignores, such as .env, go to the Trash too. Agent threads that used these folders will need new ones.",
+                   action: .trashWorktrees(old))
+}
+
+extension Finding {
+    /// The worktrees this would trash, including ones inside an automation.
+    public var worktrees: [Worktree] {
+        switch action {
+        case .trashWorktrees(let list): list
+        case .all(let list): list.flatMap(\.worktrees)
+        default: []
+        }
+    }
+
+    /// The same cleanup for only some of its worktrees.
+    public func only(_ paths: Set<String>) -> Finding {
+        var f = self
+        f.action = .trashWorktrees(worktrees.filter { paths.contains($0.path) })
+        return f
+    }
 }
 
 extension System {

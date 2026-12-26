@@ -52,7 +52,7 @@ With one click:
 - Stop a Docker container with no real activity for 3 hours. Its data is kept. Moppy also offers to quit Docker Desktop or OrbStack after 3 hours with no containers.
 - Stop a coding agent, such as Claude Code or Codex, that has done nothing for 2 hours.
 - Stop idle helpers from Bazel, .NET, Rails Spring, Ollama, Jupyter and other tools it knows.
-- Move old git worktrees to the Trash. They must be unused for a week, with everything committed. Moppy can search your whole home folder for git projects, or one folder you choose.
+- Move old git worktrees to the Trash, all of them or only the ones you tick. They must be unused for a week, with everything committed. Moppy can search your whole home folder for git projects, or one folder you choose.
 - Close Chrome tabs you haven't opened for 3 days. This is off until you turn it on in Settings, and Moppy never stores page addresses.
 - Quit an app that's still open but hasn't been in front for 2 days, if it uses over 300 MB.
 - Shut down a simulator that has been on for over 6 hours, or for 1 hour if it has no window and nothing is connected to it.
@@ -75,6 +75,8 @@ It also tells you when:
 The first time you open Moppy, it helps you choose what to look for and what it can access. You can change all of it in Settings, where you can also see what Moppy has cleaned up.
 
 By default, the panel opens over your other windows only when the score is under 60, or when an agent or automation needs your OK. For anything else, the menu bar icon gets a dot. In Settings, under **Access**, you can change this to always or never. A click anywhere else closes the panel, unless you turn that off there.
+
+The panel starts small, with your score and how many things need a look. Click it to see everything. To have it open in full, turn off **Start small** under **Access**.
 
 To turn off the automatic part, use the **Clean up automatically** switch in the panel. Automations then ask first too.
 

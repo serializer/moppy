@@ -614,6 +614,9 @@ struct AccessList: View {
             .menuStyle(.button).menuIndicator(.hidden).buttonStyle(PillStyle(kind: .quiet)).fixedSize()
             .accessibilityLabel("Open over other windows, \(model.popupMode.title)")
         }
+        Row(symbol: "rectangle.compress.vertical", title: "Start small", detail: model.startsSmall ? "The panel opens with your score and how many things need a look. Click it to see everything." : "The panel opens with everything showing.") {
+            Toggle("Start small", isOn: $model.startsSmall).toggleStyle(SwitchStyle(showsLabel: false))
+        }
         Row(symbol: "cursorarrow.click", title: "Close when you click outside", detail: model.closesOutside ? "The panel closes when you click anywhere else." : "The panel stays open until you close it.") {
             Toggle("Close when you click outside", isOn: $model.closesOutside).toggleStyle(SwitchStyle(showsLabel: false))
         }
@@ -737,8 +740,11 @@ struct WelcomeView: View {
     }
 }
 
+private struct OpensReviewsKey: EnvironmentKey { static let defaultValue = false }
 private struct DrawsImageKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     /// Scroll views and moving parts can't be captured, so images leave them out.
+    /// Draws the worktree list open.
+    var opensReviews: Bool { get { self[OpensReviewsKey.self] } set { self[OpensReviewsKey.self] = newValue } }
     var drawsImage: Bool { get { self[DrawsImageKey.self] } set { self[DrawsImageKey.self] = newValue } }
 }

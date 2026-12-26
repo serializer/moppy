@@ -72,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(toggle)
 
         let view = PanelView(model: model, resized: { [weak self] in self?.fit($0) }, settings: { [weak self] in self?.openSettings() }, close: { [weak self] in self?.hide() })
-        let host = NSHostingView(rootView: view.frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea())
+        let host = NSHostingView(rootView: view.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).ignoresSafeArea())
         host.sizingOptions = []
         panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: PanelView.width + 2 * PanelView.margin, height: 600),
                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -160,7 +160,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         clicks = []
         move(in: false)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [self] in
-            if !model.shown { panel.orderOut(nil); host.layer?.removeAllAnimations() }
+            // It changes size while hidden, so the next opening is already right.
+            if !model.shown { panel.orderOut(nil); host.layer?.removeAllAnimations(); model.expanded = !model.startsSmall }
         }
     }
 
@@ -169,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         place(height: panel.frame.height)
         guard !model.shown else { panel.orderFrontRegardless(); return }
+        if model.expanded == model.startsSmall { model.expanded = !model.startsSmall }
         model.shown = true
         watchClicks(after: byItself ? 2 : 0)
         move(in: true)

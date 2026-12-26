@@ -59,7 +59,9 @@ enum DotField {
                 // Fades out behind the score, the line of text below it, and the close button.
                 let text = min(1, max(0, (p.y - (size.height - 62)) / 16))
                 let start = 0.24 + 0.42 * text
-                let corner = min(1, max(0, (hypot(p.x - (size.width - 23), p.y - 23) - 15) / 12))
+                // The full panel has a second button beside the first.
+                let button = min(hypot(p.x - (size.width - 23), p.y - 23), size.height > 140 ? hypot(p.x - (size.width - 49), p.y - 23) : .infinity)
+                let corner = min(1, max(0, (button - 15) / 12))
                 let fade = min(1, max(0, (p.x / size.width - start) / (0.4 - 0.15 * text))) * corner
                 let shown = fades ? fade : min(1, (size.height - p.y) / 70)
                 let strength = (0.42 + 0.2 * abs(a) + 0.3 * wave * f.swell) * shown + lift * 0.5 * shown

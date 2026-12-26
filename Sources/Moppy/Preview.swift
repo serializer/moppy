@@ -13,6 +13,15 @@ enum Preview {
                 save(m, FieldFrame(disorder: Double(100 - score) / 100, phase: 1), dark, folder.appending(path: "\(name)-\(dark ? "dark" : "light").png"))
             }
         }
+        for (name, score) in [("good", 97), ("fair", 71), ("strained", 34)] {
+            let m = sample(score)
+            m.expanded = false
+            save(m, FieldFrame(disorder: Double(100 - score) / 100, phase: 1), true, folder.appending(path: "small-\(name).png"))
+        }
+        let old = sample(97)
+        old.findings = [worktreeFinding(WorktreeReport(removable: [("shop", "fix-login", 12.0, 3.1), ("shop", "new-cart", 20, 2.2), ("api", "rate-limits", 31, 0.6)].map {
+            Worktree(repo: "/x/\($0.0)", path: "/x/w/\($0.1)", inactive: $0.2 * 86400, size: UInt64($0.3 * 1e9)) }), unused: 7 * 86400)!]
+        save(old, FieldFrame(disorder: 0.03, phase: 1), true, folder.appending(path: "worktrees.png"), reviewing: true)
         let asking = sample(71)
         _ = asking.asks.add(item: "gradle", agent: "Claude Code", reason: "I want to run three subagents, and memory is tight.", from: asking.findings, now: Date())
         asking.findings = []
@@ -65,6 +74,7 @@ enum Preview {
     private static func sample(_ score: Int, cleaned: Bool = false) -> Model {
         let m = Model()
         m.shown = true
+        m.expanded = true
         m.log = []
         let strain = Double(100 - score) / 100
         m.history = (0..<40).map { i in
@@ -99,8 +109,8 @@ enum Preview {
         return m
     }
 
-    private static func save(_ m: Model, _ frame: FieldFrame, _ dark: Bool, _ file: URL) {
-        image(PanelView(model: m, fixed: frame, close: {}), dark, file)
+    private static func save(_ m: Model, _ frame: FieldFrame, _ dark: Bool, _ file: URL, reviewing: Bool = false) {
+        image(PanelView(model: m, fixed: frame, close: {}).environment(\.opensReviews, reviewing), dark, file)
     }
 
     private static func image<V: View>(_ content: V, _ dark: Bool, _ file: URL) {
