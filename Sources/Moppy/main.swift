@@ -1,0 +1,172 @@
+import AppKit
+import SwiftUI
+import MoppyCore
+
+// `Moppy --mcp` lets coding agents read the score and ask for cleanups, through the running app.
+if CommandLine.arguments.contains("--mcp") {
+    MCPServer { Channel.ask($0) }.run()
+    exit(0)
+}
+
+// `Moppy --report` prints what it sees and changes nothing.
+if CommandLine.arguments.contains("--report") {
+    var s = Snapshot()
+    s.procs = System.processes(); s.simulators = System.simulators()
+    s.knownSimulators = Set(s.simulators.map(\.id))
+    s.swapUsed = System.swapUsed(); s.uptime = System.uptime()
+    s.services = System.services()
+    s.crashes = System.recentCrashes(); s.broken = System.brokenItems()
+    s.idle = Dictionary(s.procs.map { ($0.pid, $0.age) }, uniquingKeysWith: { $1 }) // assumes everything is idle
+    s.servers = System.servers(s.procs, services: s.services)
+    var tracker = OriginTracker()
+    s.origins = tracker.update(s.procs)
+    for (pid, o) in s.origins.sorted(by: { $0.key < $1.key }) where s.procs.first(where: { $0.pid == pid })?.parent == 1 { print("origin \(pid) \(s.procs.first { $0.pid == pid }?.label ?? ""): \(o.agent), ended: \(o.ended)") }
+    for v in s.servers { print("server \(v.project) \(v.ports) \(v.name), \(duration(v.age)), connected: \(v.connected)") }
+    let daemons = s.procs.filter(\.isGradleDaemon)
+    print("processes \(s.procs.count), build running: \(s.procs.contains { $0.isBuild })")
+    for d in daemons { print("gradle/kotlin \(d.pid) \(gb(d.memory)) cpu \(Int(d.cpu))s") }
+    for f in evaluate(s) { print("- \(f.title) | \(f.detail)") }
+    exit(0)
+}
+
+// `Moppy --iconset folder` is used by build.sh.
+if let i = CommandLine.arguments.firstIndex(of: "--iconset"), CommandLine.arguments.count > i + 1 {
+    Mark.writeIconset(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+    exit(0)
+}
+
+// `Moppy --render folder` draws the panel with made-up data: one image per state, and the frames of a cleanup.
+if let i = CommandLine.arguments.firstIndex(of: "--render"), CommandLine.arguments.count > i + 1 {
+    MainActor.assumeIsolated { Preview.render(to: URL(fileURLWithPath: CommandLine.arguments[i + 1])) }
+    exit(0)
+}
+
+final class FloatingPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = Model()
+    var item: NSStatusItem!
+    var panel: FloatingPanel!
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = Mark.menuBar
+        item.button?.setAccessibilityLabel("Moppy")
+        item.button?.imagePosition = .imageLeading
+        item.button?.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        item.button?.target = self
+        item.button?.action = #selector(toggle)
+
+        let view = PanelView(model: model, resized: { [weak self] in self?.fit($0) }, settings: { [weak self] in self?.openSettings() }, close: { [weak self] in self?.hide() })
+        let host = NSHostingView(rootView: view.frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea())
+        host.sizingOptions = []
+        panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: PanelView.width + 2 * PanelView.margin, height: 600),
+                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.contentView = host
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false // the panel draws its own, so it can animate
+        panel.hidesOnDeactivate = false
+        model.onNew = { [weak self] in if UserDefaults.standard.bool(forKey: "welcomed") { self?.show() } }
+        model.onDrafts = { [weak self] in self?.openSettings(.rules) }
+        model.onStorage = { [weak self] in
+            self?.openSettings(.storage)
+            if Mole.isInstalled { self?.model.storage.open(.caches) }
+        }
+        model.onScore = { [weak self] h in
+            self?.item.button?.title = " \(h.score)"
+            self?.item.button?.toolTip = "Moppy: \(h.label). \(h.reason)"
+        }
+        model.start()
+        if !UserDefaults.standard.bool(forKey: "welcomed") { openWelcome() }
+    }
+
+    private var window: NSWindow?
+
+    func application(_ sender: NSApplication, open urls: [URL]) {
+        if let url = urls.first(where: { $0.pathExtension == RuleFile.suffix }) { model.openRules(url) }
+    }
+
+    func openSettings(_ page: SettingsPage = .overview) {
+        hide()
+        present(SettingsView(model: model, page: page), title: "Moppy")
+    }
+
+    private func openWelcome() {
+        present(WelcomeView(model: model) { [weak self] in
+            UserDefaults.standard.set(true, forKey: "welcomed")
+            self?.window?.close()
+            self?.show()
+        }, title: "Welcome to Moppy")
+    }
+
+    private func present<V: View>(_ view: V, title: String) {
+        window?.close()
+        let host = NSHostingController(rootView: view)
+        host.safeAreaRegions = [] // the content runs under the hidden title bar
+        let w = NSWindow(contentViewController: host)
+        w.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        w.title = title
+        w.titleVisibility = .hidden
+        w.titlebarAppearsTransparent = true
+        w.isReleasedWhenClosed = false
+        w.center()
+        window = w
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
+    }
+
+    /// Opening Moppy again from Finder or Spotlight shows the panel.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if UserDefaults.standard.bool(forKey: "welcomed") { show() } else { openWelcome() }
+        return false
+    }
+
+    @objc func toggle() { model.shown ? hide() : show() }
+
+    func hide() {
+        model.shown = false
+        model.watching = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
+            if !model.shown { panel.orderOut(nil) }
+        }
+    }
+
+    /// Appears on the screen you're using, above full-screen apps, without taking focus.
+    func show() {
+        screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        place(height: panel.frame.height)
+        panel.orderFrontRegardless()
+        model.shown = true
+        model.watching = true
+    }
+
+    private var screen: NSScreen?
+    private var wanted = 0.0
+
+    /// Grows the window at once but shrinks it only after the content has finished moving, so nothing is cut off.
+    private func fit(_ size: CGSize) {
+        wanted = size.height
+        if size.height > panel.frame.height { place(height: size.height) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
+            if size.height == wanted, wanted < panel.frame.height { place(height: wanted) }
+        }
+    }
+
+    private func place(height: Double) {
+        guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        let width = panel.frame.width, inset = 12 - PanelView.margin
+        panel.setFrame(NSRect(x: area.maxX - width - inset, y: area.maxY - height - inset, width: width, height: height), display: true)
+    }
+}
+
+let app = NSApplication.shared
+let delegate = MainActor.assumeIsolated { AppDelegate() }
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

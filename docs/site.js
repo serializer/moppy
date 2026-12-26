@@ -109,8 +109,8 @@ const scenes = {
   },
   mark(i, t) {
     const box = small ? Math.min(W * .7, H * .4) : Math.min(W * .36, H * .66), k = order[i]; if (k > N * .8) return quiet(i, .12 * text());
-    const c = k % 14, big = [0, 1, 2, 4, 7], n = c < 10 ? big[c % 5] : [3, 5, 6, 8][c - 10], solid = c < 10, step = box / 3;
-    const cx = (small ? W / 2 : W * .75) - step + (n % 3) * step, cy = (small ? markAt + box / 2 : H / 2 + 14) - step + (n / 3 | 0) * step;
+    const c = k % 38, big = [0, 4, 5, 6, 8, 9, 10, 12, 14, 15, 19, 20, 24], dim = [1, 2, 3, 7, 11, 13, 16, 17, 18, 21, 22, 23], solid = c < 26, n = solid ? big[c % 13] : dim[c - 26], step = box / 5;
+    const cx = (small ? W / 2 : W * .75) - step * 2 + (n % 5) * step, cy = (small ? markAt + box / 2 : H / 2 + 14) - step * 2 + (n / 5 | 0) * step;
     const breathe = 1 + .05 * Math.sin(t * 1.6 - n * .7), rad = Math.sqrt(r1[i]) * step * (solid ? .42 : .2) * breathe, a = r2[i] * 6.283 + t * (solid ? .22 : -.3);
     tx = cx + Math.cos(a) * rad; ty = cy + Math.sin(a) * rad; ts = 1.8 + r3[i] * 1.4; ta = solid ? .85 : .4; tw = 0;
   },
@@ -187,7 +187,7 @@ $('#again').addEventListener('click', e => {
 const chips = $$('.chips button');
 function write() {
   const on = chips.filter(c => c.getAttribute('aria-pressed') === 'true').map(c => c.textContent), what = on.length < 2 ? on[0] : on.slice(0, -1).join(', ') + ' and ' + on.at(-1);
-  $('#line').textContent = `Set up a Tidy automation: ${$('#when').value}, clean up idle ${what} ${$('#how').value}.`;
+  $('#line').textContent = `Set up a Moppy automation: ${$('#when').value}, clean up idle ${what} ${$('#how').value}.`;
 }
 chips.forEach(c => c.addEventListener('click', () => { const on = c.getAttribute('aria-pressed') === 'true'; if (on && chips.filter(x => x.getAttribute('aria-pressed') === 'true').length === 1) return; c.setAttribute('aria-pressed', !on); const b = c.getBoundingClientRect(); explode(b.left + b.width / 2, b.top + b.height / 2, .5); write(); }));
 $$('#build select').forEach(s => s.addEventListener('change', write)); write();

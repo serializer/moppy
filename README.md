@@ -1,16 +1,16 @@
 <div align="center">
 <img src="docs/icon.png" width="104" alt="">
 
-# Tidy
+# Moppy
 
 **A Mac menu bar app that cleans up what dev tools and coding agents leave running.**
 
-[See it move](https://serializer.github.io/tidy/) · [Install](#install) · [Use it from an agent](#use-it-from-a-coding-agent)
+[See it move](https://serializer.github.io/moppy/) · [Install](#install) · [Use it from an agent](#use-it-from-a-coding-agent)
 
-<img src="docs/shots/cleanup.webp" width="408" alt="Tidy's panel. Idle Gradle is stopped, the dots line up and the score rises from 71 to 92.">
+<img src="docs/shots/cleanup.webp" width="408" alt="Moppy's panel. Idle Gradle is stopped, the dots line up and the score rises from 71 to 92.">
 </div>
 
-Gradle that never quits. A dev server from last week. A simulator an agent opened and forgot. Tidy checks every five minutes, and shows a floating panel when something needs you.
+Gradle that never quits. A dev server from last week. A simulator an agent opened and forgot. Moppy checks every five minutes, and shows a floating panel when something needs you.
 
 | | |
 |---|---|
@@ -19,19 +19,19 @@ Gradle that never quits. A dev server from last week. A simulator an agent opene
 
 ## How it decides
 
-A Mac can't tell whether another program has failed. So Tidy looks for evidence that holds for any tool: its parent has quit, it's doing nothing, it keeps crashing, or its program is gone. When that isn't enough to be sure, Tidy asks you.
+A Mac can't tell whether another program has failed. So Moppy looks for evidence that holds for any tool: its parent has quit, it's doing nothing, it keeps crashing, or its program is gone. When that isn't enough to be sure, Moppy asks you.
 
 ## Score
 
 The menu bar shows a score out of 100 for how strained your Mac is. Swap, memory pressure, heat and leftovers lower it. So do CPU and GPU use, but only as five-minute averages, so a quick build doesn't.
 
-The dots show the same thing. They line up when your Mac is tidy, and drift apart as the score drops.
+The dots show the same thing. They line up when your Mac is calm, and drift apart as the score drops.
 
 Open the panel for live memory, CPU, GPU and network use, with the busiest app for each where macOS reports it.
 
 ## What it does
 
-The times and sizes below are the ones Tidy starts with. You can change most of them in Settings, under **Features**.
+The times and sizes below are the ones Moppy starts with. You can change most of them in Settings, under **Features**.
 
 On its own:
 
@@ -39,22 +39,22 @@ On its own:
 - Stops leftovers you've told it to always stop.
 - Runs automations you've set to act without asking.
 
-Tidy waits to see that things really stop, and tells you if they don't. For an hour you can undo stopping a server, simulator or container, or removing a worktree or login item.
+Moppy waits to see that things really stop, and tells you if they don't. For an hour you can undo stopping a server, simulator or container, or removing a worktree or login item.
 
-It also shows which coding agent started each server or leftover. Claude Code and Codex mark what they start. For other agents, Tidy has to be open while the agent is running.
+It also shows which coding agent started each server or leftover. Claude Code and Codex mark what they start. For other agents, Moppy has to be open while the agent is running.
 
 With one click:
 
 - Stop leftovers from any tool: background processes that are idle, over 12 hours old, and whose parent has quit. If the agent session that started one has ended, 30 minutes is enough. macOS, launchd services, open apps and terminal sessions such as tmux are left out.
 - Stop a dev server that has been up for over 6 hours, is idle, and has nothing connected to it. The panel also lists every dev server with its project and ports.
-- Stop a Docker container with no real activity for 3 hours. Its data is kept. Tidy also offers to quit Docker Desktop or OrbStack after 3 hours with no containers.
+- Stop a Docker container with no real activity for 3 hours. Its data is kept. Moppy also offers to quit Docker Desktop or OrbStack after 3 hours with no containers.
 - Stop a coding agent, such as Claude Code or Codex, that has done nothing for 2 hours.
 - Stop idle helpers from Bazel, .NET, Rails Spring, Ollama, Jupyter and other tools it knows.
-- Move old git worktrees to the Trash. They must be unused for a week, with everything committed. Tidy can search your whole home folder for git projects, or one folder you choose.
-- Close Chrome tabs you haven't opened for 3 days. This is off until you turn it on in Settings, and Tidy never stores page addresses.
+- Move old git worktrees to the Trash. They must be unused for a week, with everything committed. Moppy can search your whole home folder for git projects, or one folder you choose.
+- Close Chrome tabs you haven't opened for 3 days. This is off until you turn it on in Settings, and Moppy never stores page addresses.
 - Quit an app that's still open but hasn't been in front for 2 days, if it uses over 300 MB.
 - Shut down a simulator that has been on for over 6 hours.
-- Delete a simulator created after Tidy was set up.
+- Delete a simulator created after Moppy was set up.
 - Restart Chrome when it uses more than 8 GB.
 - Remove login items whose program no longer exists.
 - Review caches when they pass 10 GB.
@@ -69,11 +69,11 @@ It also tells you when:
 - A process's memory has climbed for 3 hours without coming back down.
 - Uploads have averaged over 1 MB/s for the last few minutes.
 
-The first time you open Tidy, it helps you choose what to look for and what it can access. You can change all of it in Settings, where you can also see what Tidy has cleaned up.
+The first time you open Moppy, it helps you choose what to look for and what it can access. You can change all of it in Settings, where you can also see what Moppy has cleaned up.
 
 To turn off the automatic part, use the **Clean up automatically** switch in the panel. Automations then ask first too.
 
-Tidy makes one network request a day, and only if Mole is installed: it asks Homebrew's public catalogue for the latest version. It needs no privacy permissions, except for the two features you turn on yourself: Chrome tabs and worktrees.
+Moppy makes one network request a day, and only if Mole is installed: it asks Homebrew's public catalogue for the latest version. It needs no privacy permissions, except for the two features you turn on yourself: Chrome tabs and worktrees.
 
 ## Automations
 
@@ -86,7 +86,9 @@ An automation repeats a cleanup for you. In Settings, under **Automations**, cho
 
 Then choose what it covers: dev servers, leftovers, build tools, simulators, containers or worktrees. New automations ask first until you choose otherwise. They leave alone anything that's busy, connected to something, or part of a running build. They never touch coding agents, browser tabs, apps or files outside worktrees.
 
-You can also pause a dev server from the panel, for a few hours or until you resume it. Paused things are remembered only while Tidy is open, because restarting a server needs its environment, which can hold secrets, and Tidy doesn't write that to disk.
+You can also pause a dev server from the panel, for a few hours or until you resume it. Paused things are remembered only while Moppy is open, because restarting a server needs its environment, which can hold secrets, and Moppy doesn't write that to disk.
+
+The first time Moppy restarts a server in your Documents, Desktop or Downloads folder, macOS asks whether Moppy can use that folder. The server waits until you allow it.
 
 ## Storage
 
@@ -96,30 +98,30 @@ The Storage page in Settings clears caches and logs, removes old installers, bui
 - Caches are deleted for good. Items you untick are kept, now and next time.
 - Build output is listed only if git ignores it and the project hasn't been used for two weeks.
 
-Clearing caches and browsing your disk use [Mole](https://github.com/tw93/Mole), a separate open-source program under GPL-3.0. Tidy can install it with Homebrew. It runs Mole without including or changing its code, and isn't connected with the Mole project.
+Clearing caches and browsing your disk use [Mole](https://github.com/tw93/Mole), a separate open-source program under GPL-3.0. Moppy can install it with Homebrew. It runs Mole without including or changing its code, and isn't connected with the Mole project.
 
 ## Use it from a coding agent
 
-Tidy includes an MCP server, so an agent can check your Mac before it starts more work. Connect Claude Code or Codex in Settings, under **Agents**, or run:
+Moppy includes an MCP server, so an agent can check your Mac before it starts more work. Connect Claude Code or Codex in Settings, under **Agents**, or run:
 
 ```sh
-claude mcp add tidy --scope user -- ~/Applications/Tidy.app/Contents/MacOS/Tidy --mcp
+claude mcp add moppy --scope user -- ~/Applications/Moppy.app/Contents/MacOS/Moppy --mcp
 ```
 
 It has these tools:
 
-- `tidy_status` returns the score, live use, whether there's room for more subagents, and what could be cleaned up.
-- `tidy_cleanup` cleans up one of those items after you approve it.
-- `tidy_pause` and `tidy_resume` stop a server, simulator or container for now and start it again later.
-- `tidy_automation` lists, creates and removes automations. An agent can make one that ends with its task, and can remove only its own.
-- `tidy_preview_rule` and `tidy_add_rule` test a rule and add it after you approve.
-- `tidy_check_request` checks for your answer, when the request went to Tidy's panel.
+- `moppy_status` returns the score, live use, whether there's room for more subagents, and what could be cleaned up.
+- `moppy_cleanup` cleans up one of those items after you approve it.
+- `moppy_pause` and `moppy_resume` stop a server, simulator or container for now and start it again later.
+- `moppy_automation` lists, creates and removes automations. An agent can make one that ends with its task, and can remove only its own.
+- `moppy_preview_rule` and `moppy_add_rule` test a rule and add it after you approve.
+- `moppy_check_request` checks for your answer, when the request went to Moppy's panel.
 
-You can approve in the agent's own chat, so this also works when you're away from your Mac. If the agent can't ask you there, the request appears in Tidy's panel.
+You can approve in the agent's own chat, so this also works when you're away from your Mac. If the agent can't ask you there, the request appears in Moppy's panel.
 
-Tidy relies on the agent to report your chat approval honestly. To require a click in the panel instead, turn off **Approve in chat** in Settings.
+Moppy relies on the agent to report your chat approval honestly. To require a click in the panel instead, turn off **Approve in chat** in Settings.
 
-Agents can clean up only items Tidy has found, not any process they name, and never themselves. Tab titles aren't shared with them.
+Agents can clean up only items Moppy has found, not any process they name, and never themselves. Tab titles aren't shared with them.
 
 ## Install
 
@@ -127,20 +129,20 @@ You need macOS 14 or later and Xcode. [Mole](https://github.com/tw93/Mole) is op
 
 ```sh
 ./build.sh
-open ~/Applications/Tidy.app
+open ~/Applications/Moppy.app
 ```
 
 To start it with your Mac, turn on **Open at login** in Settings, under **Access**.
 
 ## Rules
 
-Tidy knows how some tools behave, and you can teach it more. In Settings, under **Rules**, add a rule by hand or import one. You can also ask a connected agent, for example: "Create a Tidy rule for our build server."
+Moppy knows how some tools behave, and you can teach it more. In Settings, under **Rules**, add a rule by hand or import one. You can also ask a connected agent, for example: "Create a Moppy rule for our build server."
 
-To share your rules, export them as a `.tidyrules` file:
+To share your rules, export them as a `.moppyrules` file:
 
 ```json
 {
-  "tidy_rules": 1,
+  "moppy_rules": 1,
   "rules": [
     {
       "name": "Asset watcher",
@@ -156,14 +158,14 @@ To share your rules, export them as a `.tidyrules` file:
 
 A rule needs `program`, `contains`, or both, and everything given has to match. `source` is optional.
 
-Shared rules are limited on purpose. Tidy shows what a rule matches before you add it, and asks every time before it stops something because of one. Rules that are too broad are refused. They never apply to macOS, apps, background services, terminals or coding agents.
+Shared rules are limited on purpose. Moppy shows what a rule matches before you add it, and asks every time before it stops something because of one. Rules that are too broad are refused. They never apply to macOS, apps, background services, terminals or coding agents.
 
-The built-in rules are in [`rules.json`](Sources/TidyCore/Resources/rules.json). To suggest one, link to documentation that supports it.
+The built-in rules are in [`rules.json`](Sources/MoppyCore/Resources/rules.json). To suggest one, link to documentation that supports it.
 
 ## Develop
 
 ```sh
 swift test
-dist/Tidy.app/Contents/MacOS/Tidy --report          # print findings as if everything were idle, change nothing
-dist/Tidy.app/Contents/MacOS/Tidy --render out      # draw the panel in each state, with made-up data
+dist/Moppy.app/Contents/MacOS/Moppy --report          # print findings as if everything were idle, change nothing
+dist/Moppy.app/Contents/MacOS/Moppy --render out      # draw the panel in each state, with made-up data
 ```

@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "Tidy",
+    name: "Moppy",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "TidyCore", resources: [.embedInCode("Resources/rules.json")]),
-        .executableTarget(name: "Tidy", dependencies: ["TidyCore"]),
-        .testTarget(name: "TidyCoreTests", dependencies: ["TidyCore"]),
+        .target(name: "MoppyCore", resources: [.embedInCode("Resources/rules.json")]),
+        .executableTarget(name: "Moppy", dependencies: ["MoppyCore"]),
+        .testTarget(name: "MoppyCoreTests", dependencies: ["MoppyCore"]),
     ]
 )
