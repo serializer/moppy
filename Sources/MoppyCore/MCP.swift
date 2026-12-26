@@ -155,7 +155,7 @@ public final class MCPServer {
         case "initialize":
             if let c = p["clientInfo"] as? JSON, let name = (c["title"] ?? c["name"]) as? String, !name.isEmpty { client = name }
             return result(["protocolVersion": p["protocolVersion"] as? String ?? "2025-06-18", "capabilities": ["tools": JSON()],
-                           "serverInfo": ["name": "moppy", "version": "0.1.1"],
+                           "serverInfo": ["name": "moppy", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"],
                            "instructions": "Call moppy_status before starting several subagents or heavy builds. If memory is tight, suggest a cleanup to the user, and call moppy_cleanup once they approve."])
         case "ping": return result([:])
         case "tools/list": return result(["tools": Self.tools])

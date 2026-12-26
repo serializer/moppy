@@ -181,6 +181,14 @@ dist/Moppy.app/Contents/MacOS/Moppy --report          # print findings as if eve
 dist/Moppy.app/Contents/MacOS/Moppy --render out      # draw the panel in each state, with made-up data
 ```
 
+To release a version, change `VERSION` in `build.sh`, commit it, and push a matching tag:
+
+```sh
+git tag v0.2.0 && git push origin main v0.2.0
+```
+
+GitHub then runs the tests, checks that the new version installs with Homebrew, updates the tap and publishes the release.
+
 ## License
 
 Moppy is available under the [MIT License](LICENSE). The website's fonts are under the [SIL Open Font License](docs/fonts/LICENSES.txt).

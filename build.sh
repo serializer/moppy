@@ -1,5 +1,6 @@
 #!/bin/zsh
 # Builds Moppy and installs it in ~/Applications, or in the folder given. Extra arguments go to `swift build`.
+VERSION=0.1.2
 set -e
 cd "${0:a:h}"
 TO=${1:-~/Applications}
@@ -9,7 +10,7 @@ mkdir -p $A/Contents/MacOS $A/Contents/Resources $TO
 cp .build/release/Moppy $A/Contents/MacOS/Moppy
 .build/release/Moppy --iconset dist/Moppy.iconset
 iconutil -c icns dist/Moppy.iconset -o $A/Contents/Resources/Moppy.icns
-cat > $A/Contents/Info.plist <<'P'
+cat > $A/Contents/Info.plist <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -18,7 +19,7 @@ cat > $A/Contents/Info.plist <<'P'
 <key>CFBundleExecutable</key><string>Moppy</string>
 <key>CFBundleIconFile</key><string>Moppy</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.1</string>
+<key>CFBundleShortVersionString</key><string>$VERSION</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>

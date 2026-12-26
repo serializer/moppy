@@ -1,0 +1,62 @@
+# Push a tag such as v0.2.0 to release that version.
+# The Homebrew tap changes only after the tests pass and the new version installs on a clean Mac.
+name: Release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: read
+concurrency:
+  group: release
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  release:
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check that the app's version matches the tag
+        run: |
+          version=$(sed -n 's/^VERSION=//p' build.sh)
+          [ "v$version" = "$TAG" ] || { echo "::error::build.sh says $version, but the tag is $TAG"; exit 1; }
+      - name: Point the formula at the new version
+        run: |
+          brew tap serializer/tap
+          url="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz"
+          curl -fsSL --retry 5 --retry-all-errors "$url" -o "$RUNNER_TEMP/moppy.tar.gz"
+          sha=$(shasum -a 256 "$RUNNER_TEMP/moppy.tar.gz" | cut -d' ' -f1)
+          cd "$(brew --repository serializer/tap)"
+          sed -i '' -E "s#^  url \".*\"#  url \"$url\"#; s#^  sha256 \".*\"#  sha256 \"$sha\"#" Formula/moppy.rb
+          git diff
+      - name: Install it and run its test
+        run: |
+          brew install serializer/tap/moppy
+          brew test serializer/tap/moppy
+          brew list --versions moppy | grep -F "${TAG#v}"
+      - name: Update the tap
+        env:
+          TAP_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ssh" && chmod 700 "$RUNNER_TEMP/ssh"
+          (umask 077; printf '%s\n' "$TAP_KEY" > "$RUNNER_TEMP/ssh/key")
+          gh api meta -q '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/ssh/hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/ssh/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/hosts"
+          cd "$(brew --repository serializer/tap)"
+          git diff --quiet && { echo "The tap already has this version."; exit 0; }
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -am "Moppy ${TAG#v}"
+          git push git@github.com:serializer/homebrew-tap.git HEAD:main
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Moppy ${TAG#v}"
