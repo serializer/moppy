@@ -111,7 +111,7 @@ const scenes = {
   mark(i, t) {
     // The mop comes in from the right. Dots line up as the wave passes, and make room for the mop.
     cell(i);
-    const front = still ? -200 : W * (1.1 - since * .85), m = ease(clamp((front - tx) / 160)), a = r1[i] * 6.28 + t * (.25 + r2[i] * .5), far = 14 + r3[i] * r3[i] * 130;
+    const front = still ? -200 : W * (1.15 - ease(clamp(since / 1.9)) * .5 - Math.max(0, since - 1.3) * .5), m = ease(clamp((front - tx) / 160)), a = r1[i] * 6.28 + t * (.25 + r2[i] * .5), far = 14 + r3[i] * r3[i] * 130;
     const ring = Math.exp(-(((tx - front - 40) / 55) ** 2)), swell = Math.sin(tx * .006 + ty * .009 - t * 1.4) * .5 + .5;
     tx += Math.cos(a) * far * m; ty += Math.sin(a * 1.3) * far * m;
     const dx = tx - stand.x, dy = ty - stand.y, d = Math.hypot(dx, dy) || 1, push = Math.exp(-((d / stand.r) ** 2));
@@ -152,18 +152,20 @@ function explode(x, y, force = 1) { if (still) return; for (let i = 0; i < N; i+
 
 // ---- scrolling
 const sections = $$('[data-scene]'), finds = $('#finds'), kinds = $$('#kinds li'), images = $$('.limits img, .agents img'), mop = $('.stand');
-const play = el => { el.classList.remove('go'); void el.offsetWidth; if (!still) el.classList.add('go'); };
+const sweeper = makeMop($('.sweep')), stander = makeMop(mop);
+function cross() { if (still) return; const w = $('.sweep').offsetWidth; sweeper.run(t => -160 + (w + 180) * t / 2.3 + 48 * Math.sin(t * 8.2), 2.3); }
+function arrive() { if (!still) stander.run(t => W * .62 * (1 - ease(clamp(t / 1.9))) + Math.sin(t * 8.2) * mop.offsetHeight * .15 * (t < 1.9 ? 1 : Math.exp(-(t - 1.9) * 2.4)), 4); }
+mop.addEventListener('pointerenter', () => { if (!still && !stander.busy) stander.run(t => Math.sin(t * 8.6) * mop.offsetHeight * .14 * Math.min(1, t * 3) * Math.exp(-Math.max(0, t - .9) * 2.4), 3); });
 function locate() {
-  // Measured without the slide, so the dots know where the mop will stop.
   let top = -scrollY, x = 0; for (let e = mop; e; e = e.offsetParent) { top += e.offsetTop; x += e.offsetLeft; }
-  Object.assign(stand, { x: x + mop.offsetWidth / 2, y: top + mop.offsetHeight * .84, r: mop.offsetHeight * .23 });
+  Object.assign(stand, { x: x + mop.offsetWidth / 2 + stander.x, y: top + mop.offsetHeight * .84, r: mop.offsetHeight * .23 });
 }
 function place() {
   const at = innerHeight * .55; let now = sections[0];
   for (const s of sections) if (s.getBoundingClientRect().top <= at) now = s;
   const r = finds.getBoundingClientRect(), k = clamp(Math.floor(-r.top / (r.height - innerHeight) * kinds.length), 0, kinds.length - 1);
   if (k !== kind || !$('#kinds .on')) { kind = k; since = .25; kinds.forEach((li, i) => { li.classList.toggle('on', i === k); $('button', li).setAttribute('aria-expanded', i === k); }); }
-  if (now.dataset.scene !== scene) { scene = now.dataset.scene; since = 0; toneTo = scene === 'mess' ? tones[mood()] : tones.good; paint(); if (scene === 'mark') play(mop); }
+  if (now.dataset.scene !== scene) { scene = now.dataset.scene; since = 0; toneTo = scene === 'mess' ? tones[mood()] : tones.good; paint(); if (scene === 'mark') arrive(); }
   if (!still) for (const im of images) { const b = im.parentElement.getBoundingClientRect(), u = clamp((b.top + 200) / innerHeight, 0, 1); im.style.transform = `perspective(1600px) rotateX(${(u * 16).toFixed(2)}deg) scale(${(1 - u * .07).toFixed(3)})`; } else images.forEach(im => im.style.transform = '');
   wake();
 }
@@ -185,7 +187,7 @@ const jobs = $$('#jobs li');
 jobs.forEach(li => $('button', li).addEventListener('click', e => {
   if (li.classList.contains('gone')) return;
   const b = e.currentTarget.getBoundingClientRect(); before = mess; done++; mess = levels[done].d; wave = { x: b.left + b.width / 2, y: b.top + b.height / 2, r: still ? 1e5 : 0 };
-  li.classList.add('gone'); show(); play($('.sweep')); wake();
+  li.classList.add('gone'); show(); cross(); wake();
   setTimeout(() => { li.hidden = true; li.style.display = 'none'; const left = jobs.find(j => !j.hidden); if (left) $('button', left).focus({ preventScroll: true }); else { $('#clear').hidden = false; $('#again').focus({ preventScroll: true }); } }, still ? 0 : 380);
   $('#say').textContent = `Stopped. The score is ${levels[done].s}.`;
 }));
@@ -209,7 +211,7 @@ $$('[data-copy]').forEach(b => { const label = b.textContent; b.addEventListener
 const term = $('#term');
 if (!still && 'IntersectionObserver' in window) { term.classList.add('wait'); new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); $$('p', term).forEach((p, i) => setTimeout(() => p.classList.add('in'), 250 + i * 750)); } }, { threshold: .3 }).observe(term); }
 const toggle = $('#still');
-function hold(v) { still = v; toggle.textContent = v ? 'Play motion' : 'Pause motion'; toggle.setAttribute('aria-pressed', v); if (v) $$('p', term).forEach(p => p.classList.add('in')); wave.r = 1e5; place(); wake(); }
+function hold(v) { still = v; if (v) { sweeper.stop(); stander.stop(); } toggle.textContent = v ? 'Play motion' : 'Pause motion'; toggle.setAttribute('aria-pressed', v); if (v) $$('p', term).forEach(p => p.classList.add('in')); wave.r = 1e5; place(); wake(); }
 toggle.addEventListener('click', () => hold(!still)); reduce.addEventListener('change', e => hold(e.matches));
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { pointer.x = e.clientX; pointer.y = e.clientY; pointer.on = 1; } }, { passive: true });
 document.documentElement.addEventListener('pointerleave', () => pointer.on = 0);

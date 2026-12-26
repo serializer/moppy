@@ -64,10 +64,10 @@ enum Preview {
             s.usage = [("Developer", 4.2e10), ("Application Support", 2.1e10), ("Caches", 1.4e10), ("Containers", 6e9)].map { Mole.Entry(name: $0.0, path: "/x/" + $0.0, size: UInt64($0.1), isFolder: true) }
         }
         for n in 0..<4 { image(WelcomeView(model: m, finish: {}, step: n).environment(\.drawsImage, true), n % 2 == 0, folder.appending(path: "welcome-\(n).png")) }
-        for n in 0..<110 {
+        for n in 0..<120 {
             image(WelcomeSweep(fixed: Double(n) / 20).frame(width: 644, height: 306).background(Color(nsColor: .windowBackgroundColor)), true, folder.appending(path: String(format: "welcome-frame-%03d.png", n)))
         }
-        for n in 0..<75 {
+        for n in 0..<95 {
             let t = Double(n) / 25, m = sample(t < 1 ? 71 : 92, cleaned: t >= 1.9)
             if t >= 1, t < 1.9 { m.done = m.findings.first?.id }
             let sweep = (t - 1) / Mop.sweep

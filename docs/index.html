@@ -40,7 +40,7 @@
       <p class="fine">For macOS 14 or later</p>
     </div>
     <div class="panel" id="panel" role="group" aria-label="A working example of Moppy's panel">
-      <div class="sweep" aria-hidden="true"><img src="mop.svg" alt=""></div>
+      <div class="sweep" aria-hidden="true"></div>
       <div class="score"><output id="score">34</output><div><b id="label">Strained</b><span id="reason">Memory is running out.</span></div></div>
       <dl><div><dt>Memory</dt><dd id="mem">87%</dd><dd class="meter"><i id="memBar"></i></dd></div><div><dt>Swap</dt><dd id="swap">4.9 GB</dd><dd class="meter"><i id="swapBar"></i></dd></div></dl>
       <ul id="jobs">
@@ -127,12 +127,13 @@
       <div class="code"><code id="cmd">brew install serializer/tap/moppy
 moppy</code><button type="button" class="btn small" data-copy="cmd">Copy commands</button></div>
       <p class="fine">Moppy sends nothing about your Mac anywhere. With the optional disk cleaner Mole installed, it asks Homebrew once a day for the newest version.</p></div>
-    <div class="stand" aria-hidden="true"><img src="mop.svg" alt=""></div>
+    <div class="stand" aria-hidden="true"></div>
   </div>
 </section>
 </main>
 <footer><div class="wrap"><p>Moppy is open source under the <a href="https://github.com/serializer/moppy/blob/main/LICENSE">MIT license</a>. Set in Doto, Figtree and Geist Mono.</p><p>Clearing caches uses <a href="https://github.com/tw93/Mole">Mole</a>, a separate project.</p></div></footer>
 <p class="sr" id="say" role="status"></p>
+<script src="mop.js"></script>
 <script src="site.js"></script>
 </body>
 </html>

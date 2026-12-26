@@ -2,21 +2,27 @@ import SwiftUI
 
 /// The mop appears only when there's something to sweep: after a cleanup, and once in the welcome.
 enum Mop {
-    static let sweep: TimeInterval = 1.5
+    static let sweep: TimeInterval = 2.2
     /// Where the edge of a cleaning wave is, for a sweep from 0 to 1.
     static func front(_ sweep: Double, width: Double) -> Double { sweep * (width + 160) - 80 }
+    /// Back and forth strokes, in mop widths, on top of the way forward.
+    static func scrub(_ time: Double) -> Double { 0.42 * sin(time * 8.4) }
 
-    /// Draws the mop standing on `floor`. `speed` is from -1 to 1: the handle leads and the strands trail.
-    static func draw(_ context: GraphicsContext, x: Double, floor: Double, size: Double, speed: Double, swing: Double = 0, blink: Double = 0, edge: Bool) {
+    /// Draws the mop standing on `floor`. `path` gives its place after some seconds. The handle leads each stroke,
+    /// and the strands follow the speed of a moment ago, so they swing behind it.
+    static func draw(_ context: GraphicsContext, at time: Double, path: (Double) -> Double, floor: Double, size: Double, swing: Double = 0, blink: Double = 0, edge: Bool) {
+        func speed(_ t: Double) -> Double { (path(t + 0.01) - path(t - 0.01)) / 0.02 / size }
+        func limit(_ v: Double, _ most: Double) -> Double { min(most, max(-most, v)) }
+        let x = path(time)
         context.fill(Path(ellipseIn: CGRect(x: x - size * 0.36, y: floor - size * 0.045, width: size * 0.72, height: size * 0.09)), with: .color(.black.opacity(0.22)))
         context.withCGContext { c in
             c.translateBy(x: x - size / 2, y: floor - size * 0.9); c.scaleBy(x: size / 100, y: size / 100)
-            Mark.draw(c, tilt: 7 + speed * 9, sway: -speed * 11 + swing, blink: blink, edge: edge)
+            Mark.draw(c, tilt: 7 + limit(speed(time) * 3.2, 17), sway: limit(-speed(time - 0.07) * 6.5, 24) + swing, blink: blink, edge: edge)
         }
     }
 }
 
-/// Crosses once each time something is cleaned up, in step with the wave in the dots.
+/// Crosses once each time something is cleaned up, scrubbing as it goes, in step with the wave in the dots.
 struct MopSweep: View {
     var sweeps: Int
     /// Draws one moment, for images.
@@ -44,12 +50,14 @@ struct MopSweep: View {
     private func mop(_ t: Double) -> some View {
         Canvas { context, size in
             guard t >= 0, t <= 1 else { return }
-            Mop.draw(context, x: Mop.front(t, width: size.width), floor: size.height - 8, size: size.height * 0.72, speed: 0.9, swing: 3 * sin(t * 22), edge: scheme == .light)
+            let mop = size.height * 0.72
+            Mop.draw(context, at: t * Mop.sweep, path: { Mop.front($0 / Mop.sweep * 1.12 - 0.06, width: size.width) + Mop.scrub($0) * mop },
+                     floor: size.height - 8, size: mop, edge: scheme == .light)
         }
     }
 }
 
-/// The welcome picture: the mop wipes the mess into order, steps back, and waits. Click to make a mess again.
+/// The welcome picture: the mop scrubs the mess into order, steps back, and waits. Click to make a mess again.
 struct WelcomeSweep: View {
     /// Draws one moment, for images.
     var fixed: Double?
@@ -64,28 +72,29 @@ struct WelcomeSweep: View {
             else { TimelineView(.animation(minimumInterval: 1 / 60)) { t in picture(t.date.timeIntervalSince(start)) } }
         }
         .contentShape(Rectangle())
-        .onTapGesture { if Date().timeIntervalSince(start) > 3.6 { start = Date() } }
+        .onTapGesture { if Date().timeIntervalSince(start) > 4.8 { start = Date() } }
         .accessibilityHidden(true)
     }
 
     private static func ease(_ t: Double) -> Double { let u = min(1, max(0, t)); return u * u * (3 - 2 * u) }
     /// From 0 to 1 across the picture.
-    private static func place(_ t: Double) -> Double { -0.15 + 1.02 * ease((t - 0.5) / 2) - 0.15 * ease((t - 2.7) / 0.9) }
+    private static func way(_ t: Double) -> Double { -0.22 + 1.07 * ease((t - 0.4) / 2.8) - 0.13 * ease((t - 3.3) / 0.9) }
+    /// Strokes while it works, which die down once it has arrived.
+    private static func scrub(_ t: Double) -> Double { Mop.scrub(t) * (t < 3 ? 1 : exp(-(t - 3) * 2.4)) }
 
     private func picture(_ t: Double) -> some View {
         Canvas { context, size in
-            let x = Self.place(t) * size.width, speed = max(-1, min(1, (Self.place(t + 0.02) - Self.place(t - 0.02)) / 0.04 / 0.7))
-            // Once the mop has reached the far side, the wave carries on without it.
-            let wave = x + max(0, t - 2.2) * 500
             let mop = size.height * 0.68
+            func path(_ t: Double) -> Double { Self.way(t) * size.width + Self.scrub(t) * mop }
+            // Once the mop has reached the far side, the wave carries on without it.
+            let wave = Self.way(min(t, 3.2)) * size.width + max(0, t - 2.8) * 500
             var f = FieldFrame(disorder: 0, phase: still || drawsImage ? 1 : t * 1.1, before: 0.85)
             f.sweep = wave < size.width + 80 ? (wave + 80) / (size.width + 160) : nil
-            f.pointer = CGPoint(x: x, y: size.height - mop * 0.45); f.pointerStrength = 1; f.reach = mop * 0.42
+            f.pointer = CGPoint(x: path(t), y: size.height - mop * 0.45); f.pointerStrength = 1; f.reach = mop * 0.42
             DotField.draw(context, size: size, frame: f, color: Tone.good.color, fades: false)
-            let blink = (t - 4).truncatingRemainder(dividingBy: 3.7), stop = t - 2.5
-            Mop.draw(context, x: x, floor: size.height - 10, size: mop, speed: speed,
-                     swing: still || drawsImage ? 0 : 1.2 * sin(t * 1.3) + (stop > 0 ? 7 * sin(stop * 9) * exp(-stop * 2.6) : 0),
-                     blink: t > 4 && blink < 0.16 ? 1 - abs(blink - 0.08) / 0.08 : 0, edge: scheme == .light)
+            let blink = (t - 5).truncatingRemainder(dividingBy: 3.7)
+            Mop.draw(context, at: t, path: path, floor: size.height - 10, size: mop, swing: still || drawsImage ? 0 : 1.2 * sin(t * 1.3),
+                     blink: t > 5 && blink < 0.16 ? 1 - abs(blink - 0.08) / 0.08 : 0, edge: scheme == .light)
         }
         .clipped()
     }
