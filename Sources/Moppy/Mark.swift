@@ -1,61 +1,122 @@
 import AppKit
 
-/// Moppy's mark: a square of dots in perfect order, with some of them forming an M.
-enum Mark {
-    private static let letter = ["#...#", "##.##", "#.#.#", "#...#", "#...#"].map { $0.map { $0 == "#" } }
+/// How the mop's face looks. 1 is happy, 0 is worried.
+struct Mood: Equatable {
+    var joy: Double
+    init(joy: Double) { self.joy = joy }
+    init(score: Int) { joy = min(1, max(0, Double(score - 40) / 45)) }
+    /// The menu bar has room for three faces only.
+    var step: Int { joy >= 0.88 ? 2 : joy >= 0.44 ? 1 : 0 }
+    static let happy = Mood(joy: 1)
+}
 
-    private static func draw(in box: NSRect, letter color: NSColor, rest: NSColor) {
-        let step = box.width / 5
-        for column in 0..<5 {
-            for row in 0..<5 {
-                let solid = letter[row][column], r = step * (solid ? 0.43 : 0.18)
-                (solid ? color : rest).setFill()
-                let x = box.minX + (Double(column) + 0.5) * step, y = box.maxY - (Double(row) + 0.5) * step
-                NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: r * 2, height: r * 2)).fill()
-            }
+/// Moppy's logo: a mop with a face. Everything is drawn on a 100-point square with the origin at the top left.
+enum Mark {
+    private static func colour(_ hex: UInt32, _ alpha: Double = 1) -> CGColor {
+        CGColor(srgbRed: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: alpha)
+    }
+    private static let ink = colour(0x0D2F2A)
+
+    /// Strands fall from under the collar. The outer ones are drawn first.
+    private static func strands(_ c: CGContext, top: Double, x: [Double], end: [Double], width: Double, sway: Double = 0, colours: [CGColor]) {
+        c.setLineCap(.round); c.setLineWidth(width)
+        for i in x.indices.sorted(by: { abs(x[$0] - 50) > abs(x[$1] - 50) }) {
+            let d = x[i] - 50, swing = sway * (1 + abs(d) / 60)
+            c.setStrokeColor(colours[i % colours.count])
+            c.move(to: CGPoint(x: 50 + d * 0.28, y: top))
+            c.addCurve(to: CGPoint(x: x[i] + swing, y: end[i]), control1: CGPoint(x: 50 + d * 0.95, y: top + 3), control2: CGPoint(x: x[i] + swing * 0.2, y: top + 18))
+            c.strokePath()
         }
     }
 
-    static let menuBar: NSImage = {
-        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { box in
-            draw(in: box.insetBy(dx: 0.5, dy: 0.5), letter: .black, rest: .clear)
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }()
+    /// The full-colour mop. `tilt` leans the handle, `sway` pulls the strands sideways, and `blink` closes the eyes.
+    /// `edge` outlines the strands, so white shows on a light background.
+    static func draw(_ c: CGContext, tilt: Double = 7, sway: Double = 0, blink: Double = 0, edge: Bool = false) {
+        c.saveGState()
+        c.translateBy(x: 50, y: 55); c.rotate(by: tilt * .pi / 180); c.translateBy(x: -50, y: -55)
+        c.setLineCap(.round); c.setLineWidth(8); c.setStrokeColor(colour(0xF2B263))
+        c.move(to: CGPoint(x: 50, y: -160)); c.addLine(to: CGPoint(x: 50, y: 30)); c.strokePath()
+        let x = [17.0, 28, 39, 50, 61, 72, 83], end = [70.0, 79, 76, 83, 77, 81, 71]
+        if edge { strands(c, top: 38, x: x, end: end, width: 16.4, sway: sway, colours: [colour(0x8CCBB9)]) }
+        strands(c, top: 38, x: x, end: end, width: 13.4, sway: sway, colours: [colour(0xFFFFFF), colour(0xDDF5EE)])
+        c.setFillColor(colour(0x0B4F45))
+        c.addPath(CGPath(roundedRect: CGRect(x: 34.5, y: 24, width: 31, height: 13.5), cornerWidth: 6.75, cornerHeight: 6.75, transform: nil)); c.fillPath()
 
-    /// The same mark with a dot beside it, for when there's something new.
-    static let menuBarDot: NSImage = {
-        let image = NSImage(size: NSSize(width: 22, height: 16), flipped: false) { _ in
-            draw(in: NSRect(x: 0.5, y: 0.5, width: 15, height: 15), letter: .black, rest: .clear)
-            NSColor.black.setFill()
-            NSBezierPath(ovalIn: NSRect(x: 17, y: 11, width: 5, height: 5)).fill()
+        c.translateBy(x: sway * 0.35, y: 0) // the face leans with the strands
+        c.setFillColor(colour(0xFF9E8F, 0.75))
+        for x in [30.0, 70] { c.fillEllipse(in: CGRect(x: x - 4.2, y: 65.1, width: 8.4, height: 4.8)) }
+        let open = max(0.12, 1 - blink)
+        for x in [38.5, 61.5] {
+            c.setFillColor(ink); c.fillEllipse(in: CGRect(x: x - 5.2, y: 58 - 6.6 * open, width: 10.4, height: 13.2 * open))
+            if open > 0.5 { c.setFillColor(colour(0xFFFFFF)); c.fillEllipse(in: CGRect(x: x - 0.2, y: 53.6, width: 3.8, height: 3.8)) }
+        }
+        c.setStrokeColor(ink); c.setLineWidth(2.7)
+        c.move(to: CGPoint(x: 45.2, y: 65.4)); c.addQuadCurve(to: CGPoint(x: 54.8, y: 65.4), control: CGPoint(x: 50, y: 69.8)); c.strokePath()
+        c.restoreGState()
+    }
+
+    /// One colour, with the eyes cut out.
+    private static func silhouette(_ c: CGContext, step: Int) {
+        c.beginTransparencyLayer(auxiliaryInfo: nil)
+        c.setLineCap(.round); c.setLineWidth(10); c.setStrokeColor(.black)
+        c.move(to: CGPoint(x: 50, y: 5)); c.addLine(to: CGPoint(x: 50, y: 28)); c.strokePath()
+        strands(c, top: 34, x: [14, 26, 38, 50, 62, 74, 86], end: [78, 88, 84, 92, 84, 88, 78], width: 14.5, colours: [.black])
+        c.setBlendMode(.clear)
+        for x in [36.0, 64] {
+            switch step {
+            case 2: c.fillEllipse(in: CGRect(x: x - 7, y: 51, width: 14, height: 17))
+            case 1: c.addPath(CGPath(roundedRect: CGRect(x: x - 9, y: 57, width: 18, height: 8), cornerWidth: 4, cornerHeight: 4, transform: nil)); c.fillPath()
+            default:
+                let side = x < 50 ? -1.0 : 1.0
+                c.setLineWidth(9)
+                c.move(to: CGPoint(x: x + side * 7, y: 66)); c.addLine(to: CGPoint(x: x - side * 5, y: 54)); c.strokePath()
+            }
+        }
+        c.endTransparencyLayer()
+    }
+
+    /// The menu bar icon. With `dot`, there's something new.
+    static func menuBar(_ mood: Mood = .happy, dot: Bool = false) -> NSImage {
+        let step = mood.step
+        let image = NSImage(size: NSSize(width: dot ? 24 : 18, height: 18), flipped: true) { _ in
+            guard let c = NSGraphicsContext.current?.cgContext else { return false }
+            c.saveGState(); c.scaleBy(x: 0.18, y: 0.18)
+            silhouette(c, step: step)
+            c.restoreGState()
+            if dot { c.setFillColor(.black); c.fillEllipse(in: CGRect(x: 19, y: 1, width: 5, height: 5)) }
             return true
         }
         image.isTemplate = true
         return image
-    }()
+    }
+
+    /// The app icon, drawn at any size.
+    private static func icon(pixels px: Int) -> CGImage? {
+        let size = Double(px)
+        guard let c = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.translateBy(x: 0, y: size); c.scaleBy(x: size / 100, y: -size / 100)
+        // Apple's grid: an 824-point tile in a 1024-point canvas.
+        let tile = CGRect(x: 0, y: 0, width: 100, height: 100).insetBy(dx: 9.77, dy: 9.77)
+        c.addPath(CGPath(roundedRect: tile, cornerWidth: tile.width * 0.225, cornerHeight: tile.width * 0.225, transform: nil)); c.clip()
+        let shades = CGGradient(colorsSpace: nil, colors: [colour(0x3FD3AE), colour(0x17A588)] as CFArray, locations: nil)!
+        c.drawLinearGradient(shades, start: CGPoint(x: 0, y: tile.minY), end: CGPoint(x: 0, y: tile.maxY), options: [])
+        c.translateBy(x: tile.minX, y: tile.minY); c.scaleBy(x: tile.width / 100, y: tile.height / 100)
+        draw(c)
+        return c.makeImage()
+    }
+
+    static func icon(_ points: Double) -> NSImage {
+        icon(pixels: Int(points * 2)).map { NSImage(cgImage: $0, size: NSSize(width: points, height: points)) } ?? NSImage()
+    }
 
     /// Writes the sizes `iconutil` needs to make an app icon.
     static func writeIconset(to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for points in [16, 32, 128, 256, 512] {
             for scale in [1, 2] {
-                let px = points * scale, size = Double(px)
-                guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8, samplesPerPixel: 4,
-                                                 hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { continue }
-                NSGraphicsContext.saveGraphicsState()
-                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-                // Apple's grid: an 824-point tile in a 1024-point canvas.
-                let tile = NSRect(x: 0, y: 0, width: size, height: size).insetBy(dx: size * 0.0977, dy: size * 0.0977)
-                let shape = NSBezierPath(roundedRect: tile, xRadius: tile.width * 0.225, yRadius: tile.width * 0.225)
-                NSGradient(starting: NSColor(srgbRed: 0.10, green: 0.23, blue: 0.20, alpha: 1),
-                           ending: NSColor(srgbRed: 0.04, green: 0.10, blue: 0.09, alpha: 1))?.draw(in: shape, angle: -90)
-                let mint = NSColor(srgbRed: 0.47, green: 0.93, blue: 0.75, alpha: 1)
-                draw(in: tile.insetBy(dx: tile.width * 0.19, dy: tile.width * 0.19), letter: mint, rest: mint.withAlphaComponent(0.35))
-                NSGraphicsContext.restoreGraphicsState()
-                try? rep.representation(using: .png, properties: [:])?
+                guard let image = icon(pixels: points * scale) else { continue }
+                try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
                     .write(to: folder.appending(path: "icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"))
             }
         }

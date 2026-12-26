@@ -117,6 +117,7 @@ struct PanelView: View {
             .accessibilityElement(children: .combine)
         }
         .frame(height: large ? 164 : 122)
+        .overlay { MopSweep(sweeps: model.sweeps, fixed: fixed?.sweep) }
         .contentShape(Rectangle())
         .onTapGesture { if !large { model.expanded = true } }
         .overlay(alignment: .topTrailing) {

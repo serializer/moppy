@@ -61,10 +61,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var item: NSStatusItem!
     var panel: FloatingPanel!
     private var host: NSView!
+    private var dot = false { didSet { if dot != oldValue { drawIcon() } } }
+    private var mood = Mood.happy { didSet { if mood.step != oldValue.step { drawIcon() } } }
+    private func drawIcon() { item.button?.image = Mark.menuBar(mood, dot: dot) }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = Mark.menuBar
+        item.button?.image = Mark.menuBar()
         item.button?.setAccessibilityLabel("Moppy")
         item.button?.imagePosition = .imageLeading
         item.button?.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
@@ -92,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.hidesOnDeactivate = false
         model.onOpen = { [weak self] in if UserDefaults.standard.bool(forKey: "welcomed") { self?.show(byItself: true) } }
         model.onDot = { [weak self] on in
-            self?.item.button?.image = on ? Mark.menuBarDot : Mark.menuBar
+            self?.dot = on
             self?.item.button?.setAccessibilityLabel(on ? "Moppy, something new" : "Moppy")
         }
         model.isCovered = { AppDelegate.isFullScreen }
@@ -107,6 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         model.onScore = { [weak self] h in
             self?.item.button?.title = " \(h.score)"
+            self?.mood = Mood(score: h.score)
             self?.item.button?.toolTip = "Moppy: \(h.label). \(h.reason)"
         }
         model.start()

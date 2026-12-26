@@ -72,7 +72,7 @@ final class Model: ObservableObject {
     }
     /// Whether the panel opens with only the score and a count.
     @Published var startsSmall = UserDefaults.standard.object(forKey: "startsSmall") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(startsSmall, forKey: "startsSmall") }
+        didSet { UserDefaults.standard.set(startsSmall, forKey: "startsSmall"); if !shown { expanded = !startsSmall } }
     }
     /// The panel is showing everything.
     @Published var expanded = false

@@ -74,9 +74,9 @@ It also tells you when:
 
 The first time you open Moppy, it helps you choose what to look for and what it can access. You can change all of it in Settings, where you can also see what Moppy has cleaned up.
 
-By default, the panel opens over your other windows only when the score is under 60, or when an agent or automation needs your OK. For anything else, the menu bar icon gets a dot. In Settings, under **Access**, you can change this to always or never. A click anywhere else closes the panel, unless you turn that off there.
+By default, the panel opens over your other windows only when the score is under 60, or when an agent or automation needs your OK. For anything else, the menu bar icon gets a dot. In Settings, under **General**, you can change this to always or never. A click anywhere else closes the panel, unless you turn that off there.
 
-The panel starts small, with your score and how many things need a look. Click it to see everything. To have it open in full, turn off **Start small** under **Access**.
+The panel starts small, with your score and how many things need a look. Click it to see everything. To have it open in full, change **Panel size when it opens** under **General**.
 
 To turn off the automatic part, use the **Clean up automatically** switch in the panel. Automations then ask first too.
 
@@ -148,7 +148,7 @@ cd moppy
 open ~/Applications/Moppy.app
 ```
 
-To start it with your Mac, turn on **Open at login** in Settings, under **Access**.
+To start it with your Mac, turn on **Open at login** in Settings, under **General**.
 
 ## Rules
 

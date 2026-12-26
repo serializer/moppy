@@ -2,7 +2,7 @@ import SwiftUI
 import MoppyCore
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case overview = "Overview", features = "Features", automations = "Automations", agents = "Agents", rules = "Rules", storage = "Storage", access = "Access", activity = "Activity", about = "About"
+    case overview = "Overview", features = "Features", automations = "Automations", agents = "Agents", rules = "Rules", storage = "Storage", general = "General", access = "Access", activity = "Activity", about = "About"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -12,6 +12,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .agents: "terminal"
         case .rules: "book.closed"
         case .storage: "internaldrive"
+        case .general: "slider.horizontal.3"
         case .access: "lock.open"
         case .activity: "clock"
         case .about: "info.circle"
@@ -57,7 +58,7 @@ struct SettingsView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 9) {
-                Image(nsImage: Mark.menuBar).renderingMode(.template).foregroundStyle(tone.color)
+                Image(nsImage: Mark.menuBar(Mood(score: model.health?.score ?? 100))).renderingMode(.template).foregroundStyle(tone.color)
                 Text("Moppy").font(.system(size: 15, weight: .semibold))
             }
             .padding(.leading, 11).padding(.bottom, 16)
@@ -95,7 +96,9 @@ struct SettingsView: View {
                 Text(summary).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            DotBoard(board: board, color: page == .overview ? tone.color : Tone.good.color).frame(width: 320, height: 110)
+            DotBoard(board: board, color: page == .overview ? tone.color : Tone.good.color)
+            .frame(width: 320, height: 110)
+            .overlay { MopSweep(sweeps: model.sweeps).clipped() }
         }
         .padding(.leading, 32).padding(.trailing, 28).padding(.top, 30).padding(.bottom, 20)
     }
@@ -113,6 +116,7 @@ struct SettingsView: View {
             return live == 0 ? "No coding agents are running." : "\(live) session\(live == 1 ? " is" : "s are") running, using \(size(model.work.filter { !$0.ended }.reduce(0) { $0 + $1.memory }))."
         case .rules: return "How \(RuleBook.all.count + model.myRules.count) tools behave, so Moppy knows what's safe to stop."
         case .storage: return "\(size(drawsImage ? 228_000_000_000 : System.freeSpace())) free on this Mac."
+        case .general: return "How Moppy opens, and what it does by itself."
         case .access: return "These are optional. Everything else works without them."
         case .activity: return model.log.isEmpty ? "Cleanups appear here." : "What Moppy has done. Most things can be undone for an hour."
         case .about: return "The Mac app that quits what you forgot."
@@ -129,9 +133,10 @@ struct SettingsView: View {
         case .storage:
             let most = Double(model.caches.first?.size ?? 1)
             return .bars(model.caches.prefix(8).map { Double($0.size) / most })
+        case .general: return .belts(3)
         case .access: return .lock(open: model.projectsFolder != nil && model.watchesTabs && !model.chromeBlocked)
         case .activity: return .pulse(model.history.map(\.cpu))
-        case .about: return .letter
+        case .about: return .field(0)
         }
     }
 
@@ -143,6 +148,7 @@ struct SettingsView: View {
             case .automations: AutomationList(model: model)
             case .rules: RuleList(model: model)
             case .storage: StorageList(model: model, storage: model.storage)
+            case .general: GeneralList(model: model)
             case .access: AccessList(model: model)
             case .agents: WorkList(model: model); AgentList(model: model).padding(.top, 24)
             case .activity: ActivityList(model: model)
@@ -180,7 +186,7 @@ private struct SidebarItem: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { hovering = $0 }
-        .keyboardShortcut(KeyEquivalent(Character("\(page.number + 1)")), modifiers: .command)
+        .keyboardShortcut(KeyEquivalent(Character("\((page.number + 1) % 10)")), modifiers: .command)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -392,7 +398,7 @@ struct AgentList: View {
         return Tile { _ in
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    Image(nsImage: Mark.menuBar).renderingMode(.template).foregroundStyle(state == .connected ? AnyShapeStyle(Tone.good.color) : AnyShapeStyle(.secondary))
+                    Image(nsImage: Mark.menuBar()).renderingMode(.template).foregroundStyle(state == .connected ? AnyShapeStyle(Tone.good.color) : AnyShapeStyle(.secondary))
                     LinkLine(connected: state == .connected, working: state == .working)
                     Image(systemName: "terminal").font(.system(size: 14, weight: .medium)).foregroundStyle(state == .connected ? AnyShapeStyle(Tone.good.color) : AnyShapeStyle(.secondary))
                 }
@@ -605,24 +611,43 @@ struct AccessList: View {
                 Toggle("Chrome tabs", isOn: $model.watchesTabs).toggleStyle(SwitchStyle(showsLabel: false))
             }
         }
-        Row(symbol: "macwindow.on.rectangle", title: "Open over other windows", detail: model.popupMode.detail) {
-            Menu {
-                ForEach(PopupMode.allCases, id: \.self) { m in Toggle(m.title, isOn: Binding(get: { model.popupMode == m }, set: { _ in model.popupMode = m })) }
-            } label: {
-                HStack(spacing: 5) { Text(model.popupMode.title); Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)) }
-            }
-            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(PillStyle(kind: .quiet)).fixedSize()
-            .accessibilityLabel("Open over other windows, \(model.popupMode.title)")
+    }
+}
+
+// MARK: General
+
+private struct LoginRow: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        Row(symbol: "power", title: "Open at login", detail: "Keeps the score and cleanup running after a restart.") {
+            Toggle("Open at login", isOn: Binding(get: { model.atLogin }, set: { model.setLogin($0) })).toggleStyle(SwitchStyle(showsLabel: false))
         }
-        Row(symbol: "rectangle.compress.vertical", title: "Start small", detail: model.startsSmall ? "The panel opens with your score and how many things need a look. Click it to see everything." : "The panel opens with everything showing.") {
-            Toggle("Start small", isOn: $model.startsSmall).toggleStyle(SwitchStyle(showsLabel: false))
+    }
+}
+
+struct GeneralList: View {
+    @ObservedObject var model: Model
+
+    private func choice(_ title: String, _ value: String, _ options: [(name: String, on: Bool, choose: () -> Void)]) -> some View {
+        Menu {
+            ForEach(options, id: \.name) { o in Toggle(o.name, isOn: Binding(get: { o.on }, set: { _ in o.choose() })) }
+        } label: {
+            HStack(spacing: 5) { Text(value); Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)) }
+        }
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(PillStyle(kind: .quiet)).fixedSize().accessibilityLabel("\(title), \(value)")
+    }
+
+    var body: some View {
+        Row(symbol: "rectangle.expand.vertical", title: "Panel size when it opens", detail: model.startsSmall ? "Shows your score and how many things need a look. Click it to see everything." : "Shows everything. Use the arrow at the top to make it small.") {
+            choice("Panel size when it opens", model.startsSmall ? "Small" : "Full", [("Small", model.startsSmall, { model.startsSmall = true }), ("Full", !model.startsSmall, { model.startsSmall = false })])
+        }
+        Row(symbol: "macwindow.on.rectangle", title: "Open over other windows", detail: model.popupMode.detail) {
+            choice("Open over other windows", model.popupMode.title, PopupMode.allCases.map { m in (m.title, model.popupMode == m, { model.popupMode = m }) })
         }
         Row(symbol: "cursorarrow.click", title: "Close when you click outside", detail: model.closesOutside ? "The panel closes when you click anywhere else." : "The panel stays open until you close it.") {
             Toggle("Close when you click outside", isOn: $model.closesOutside).toggleStyle(SwitchStyle(showsLabel: false))
         }
-        Row(symbol: "power", title: "Open at login", detail: "Keeps the score and cleanup running after a restart.") {
-            Toggle("Open at login", isOn: Binding(get: { model.atLogin }, set: { model.setLogin($0) })).toggleStyle(SwitchStyle(showsLabel: false))
-        }
+        LoginRow(model: model)
         Row(symbol: "wand.and.stars", title: "Clean up automatically",
             detail: "Stops Gradle after \(duration(model.limits[.gradle])) idle, and leftovers you've chosen to always stop. Everything else waits for you.") {
             Toggle("Clean up automatically", isOn: $model.automatic).toggleStyle(SwitchStyle(showsLabel: false))
@@ -690,12 +715,17 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DotBoard(board: board, color: Tone.good.color, spacing: 12).frame(height: step == 0 ? 288 : 132).padding(.horizontal, 18).padding(.top, step == 0 ? 18 : 28)
+            Group {
+                if step == 0 { WelcomeSweep() }
+                else { DotBoard(board: board, color: Tone.good.color, spacing: 12) }
+            }
+            .frame(height: step == 0 ? 306 : 132)
+                .padding(.horizontal, 18).padding(.top, step == 0 ? 0 : 28)
             Group {
                 switch step {
                 case 0: intro
                 case 1: page("What should Moppy look for?", "Leave everything on if you're not sure. Moppy asks before it acts on most of these.") { FeatureList(model: model, showsLimits: false) }
-                case 2: page("Give Moppy access", "These are optional. Everything else works without them.") { AccessList(model: model) }
+                case 2: page("Give Moppy access", "These are optional. Everything else works without them.") { AccessList(model: model); LoginRow(model: model) }
                 default: page("Connect your coding agents", nil) { AgentList(model: model, title: "") }
                 }
             }

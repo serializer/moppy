@@ -11,8 +11,12 @@ struct AboutList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 18) {
+            Image(nsImage: Mark.icon(128)).resizable().frame(width: 84, height: 84).accessibilityHidden(true)
             Text("Moppy finds apps, tabs, servers and tools that are still running for no reason, shows how strained your Mac is, and stops things when you say so. It's free and open source.")
-                .font(.system(size: 14)).lineSpacing(3).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 520, alignment: .leading).padding(.bottom, 14).rise(0)
+                .font(.system(size: 14)).lineSpacing(3).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 520, alignment: .leading)
+            }
+            .padding(.bottom, 14).rise(0)
             Row(symbol: "shippingbox", title: "Version \(drawsImage ? "1.0" : Self.version)", detail: fromHomebrew ? "Installed with Homebrew. To update, run brew upgrade moppy." : "Built from source.") {
                 HStack(spacing: 8) {
                     if fromHomebrew {

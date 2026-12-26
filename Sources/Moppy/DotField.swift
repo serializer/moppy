@@ -12,6 +12,8 @@ struct FieldFrame {
     var before = 0.0
     var pointer: CGPoint?
     var pointerStrength = 0.0
+    /// How far around the pointer dots are pushed away.
+    var reach = 30.0
     /// Strength of the slow swell that crosses the grid, from 0 to 1.
     var swell = 1.0
 }
@@ -28,7 +30,7 @@ enum DotField {
     static func draw(_ context: GraphicsContext, size: CGSize, frame f: FieldFrame, color: Color, fades: Bool = true) {
         let columns = Int(size.width / spacing), rows = Int(size.height / spacing)
         let left = (size.width - Double(columns - 1) * spacing) / 2, top = (size.height - Double(rows - 1) * spacing) / 2
-        let front = f.sweep.map { $0 * (size.width + 160) - 80 }
+        let front = f.sweep.map { Mop.front($0, width: size.width) }
 
         // Dots of similar strength are filled together, which is far cheaper than one by one.
         var layers = [Path](repeating: Path(), count: 13)
@@ -51,9 +53,9 @@ enum DotField {
                 p.x += wave * 1.6 * f.swell; p.y += wave * 3.2 * f.swell
                 if let q = f.pointer, f.pointerStrength > 0.01 {
                     let dx = p.x - q.x, dy = p.y - q.y, d = max(1, hypot(dx, dy))
-                    let push = exp(-pow(d / 30, 2)) * 11 * f.pointerStrength
+                    let push = exp(-pow(d / f.reach, 2)) * 11 * (f.reach / 30) * f.pointerStrength
                     p.x += dx / d * push; p.y += dy / d * push
-                    lift = max(lift, exp(-pow(d / 40, 2)) * 0.5 * f.pointerStrength)
+                    lift = max(lift, exp(-pow(d / (f.reach * 1.33), 2)) * 0.5 * f.pointerStrength)
                 }
                 let radius = 1.5 + 0.5 * abs(c) * disorder + 1.6 * lift + 0.75 * wave * f.swell
                 // Fades out behind the score, the line of text below it, and the close button.
@@ -63,7 +65,7 @@ enum DotField {
                 let button = min(hypot(p.x - (size.width - 23), p.y - 23), size.height > 140 ? hypot(p.x - (size.width - 49), p.y - 23) : .infinity)
                 let corner = min(1, max(0, (button - 15) / 12))
                 let fade = min(1, max(0, (p.x / size.width - start) / (0.4 - 0.15 * text))) * corner
-                let shown = fades ? fade : min(1, (size.height - p.y) / 70)
+                let shown = fades ? fade : 1
                 let strength = (0.42 + 0.2 * abs(a) + 0.3 * wave * f.swell) * shown + lift * 0.5 * shown
                 let layer = Int((min(1, max(0, strength)) * 12).rounded())
                 layers[layer].addEllipse(in: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
@@ -117,7 +119,7 @@ final class FieldMotion: ObservableObject {
         last = now
         let ease = { (rate: Double) in 1 - exp(-dt * rate) }
         if let start = sweepStart {
-            let t = now.timeIntervalSince(start) / 1.1
+            let t = now.timeIntervalSince(start) / Mop.sweep
             frame.sweep = t < 1 ? t : nil
             frame.disorder = target
             if t >= 1 { sweepStart = nil }
