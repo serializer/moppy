@@ -53,6 +53,8 @@ final class StopTests: XCTestCase {
     }
 
     func testUndoIsNotOfferedWhenSettingsAreHidden() throws {
+        // macOS hides them only while System Integrity Protection is on. GitHub's Macs have it off.
+        guard System.run("/usr/bin/csrutil", ["status"]).contains("status: enabled") else { throw XCTSkip("System Integrity Protection is off") }
         let p = try start("while :; do sleep 0.1; done", ["MODE": "x"]); defer { p.terminate() }
         XCTAssertNil(Launch(p.processIdentifier), "a restart would be missing MODE")
     }
