@@ -12,7 +12,7 @@ body{font:400 18px/1.55 Figtree,system-ui,sans-serif;color:var(--ink);-webkit-fo
 a{color:inherit;text-underline-offset:4px}
 :focus-visible{outline:2px solid var(--mint);outline-offset:3px}
 h1,h2{font-family:Doto,Figtree,sans-serif;font-variation-settings:"ROND" 100;font-weight:900;letter-spacing:-.045em;line-height:.98;text-wrap:balance}
-h1{font:700 clamp(44px,5.5vw,82px)/1.02 Figtree,system-ui,sans-serif;letter-spacing:-.04em}
+h1{font-size:clamp(46px,6.1vw,92px)}
 h2{font-size:clamp(42px,5.4vw,80px)}
 h3{font-size:20px;font-weight:600}
 p{text-wrap:pretty}
