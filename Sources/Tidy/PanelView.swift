@@ -11,10 +11,12 @@ struct PanelView: View {
             HStack {
                 Text("Tidy").font(.headline)
                 Spacer()
-                Text("Swap \(gb(model.swap))").font(.callout).monospacedDigit().foregroundStyle(.secondary)
                 Button(action: close) { Image(systemName: "xmark") }
                     .buttonStyle(.borderless).accessibilityLabel("Close")
             }
+            if let h = model.health { score(h) }
+            readings
+            Divider()
             if model.findings.isEmpty {
                 Text("Nothing needs your attention.").foregroundStyle(.secondary)
             }
@@ -48,6 +50,41 @@ struct PanelView: View {
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.separator))
     }
 
+    private func score(_ h: Health) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("\(h.score)").font(.system(size: 40, weight: .semibold)).monospacedDigit()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(h.label).fontWeight(.medium)
+                    .foregroundStyle(h.score >= 80 ? Color.green : h.score >= 60 ? .orange : .red)
+                Text(h.reason).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .help("Out of 100. Swap, memory pressure, heat, leftovers, and five-minute CPU and GPU averages lower it.")
+    }
+
+    private var readings: some View {
+        let r = model.reading
+        return Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+            reading("Memory", percent(r.memory), r.topMemory)
+            reading("Swap", gb(r.swap), nil)
+            reading("CPU", percent(r.cpu), r.topCPU)
+            reading("GPU", percent(r.gpu), nil)
+            reading("Network", "↓ \(rate(r.down))", "↑ \(rate(r.up))" + (r.topNetwork.map { ", \($0)" } ?? ""))
+        }
+        .font(.callout)
+    }
+
+    private func reading(_ name: String, _ value: String, _ detail: String?) -> some View {
+        GridRow {
+            Text(name).foregroundStyle(.secondary)
+            Text(value).monospacedDigit()
+            Text(detail ?? "").foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+        }
+    }
+
+    private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
+
     private func row(_ f: Finding) -> some View {
         let asking = confirming == f.id
         return VStack(alignment: .leading, spacing: 4) {
@@ -62,7 +99,7 @@ struct PanelView: View {
                     .tint(asking ? .red : .accentColor)
                     .disabled(model.working != nil)
                 }
-                Button(asking ? "Cancel" : isNewSimulator(f) ? "Keep" : "Not today") {
+                Button(asking ? "Cancel" : canKeep(f) ? "Keep" : "Not today") {
                     if asking { confirming = nil } else { model.snooze(f) }
                 }
                 if model.working == f.id { ProgressView().controlSize(.small) }
@@ -72,8 +109,11 @@ struct PanelView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func isNewSimulator(_ f: Finding) -> Bool {
-        if case .deleteSimulator = f.action { return true }
-        return false
+    /// "Keep" is permanent. Everything else comes back tomorrow.
+    private func canKeep(_ f: Finding) -> Bool {
+        switch f.action {
+        case .deleteSimulator, .stopLeftover: return true
+        default: return false
+        }
     }
 }

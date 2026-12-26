@@ -8,6 +8,8 @@ if CommandLine.arguments.contains("--report") {
     s.procs = System.processes(); s.simulators = System.simulators()
     s.knownSimulators = Set(s.simulators.map(\.id))
     s.swapUsed = System.swapUsed(); s.uptime = System.uptime()
+    s.services = System.services()
+    s.idle = Dictionary(s.procs.map { ($0.pid, $0.age) }, uniquingKeysWith: { $1 }) // assumes everything is idle
     let daemons = s.procs.filter(\.isGradleDaemon)
     print("processes \(s.procs.count), build running: \(s.procs.contains { $0.isBuild })")
     for d in daemons { print("gradle/kotlin \(d.pid) \(gb(d.memory)) cpu \(Int(d.cpu))s") }
@@ -25,6 +27,15 @@ if let i = CommandLine.arguments.firstIndex(of: "--render"), CommandLine.argumen
         s.simulators = System.simulators() + [Simulator(id: "example", name: "Test iPhone")]
         s.knownSimulators = Set(s.simulators.dropLast().map(\.id))
         model.findings = evaluate(s)
+        let sensors = Sensors()
+        var cpu = CPUTracker()
+        _ = sensors.read(findNetworkApp: false); _ = cpu.update(Sensors.usage(), now: Date())
+        Thread.sleep(forTimeInterval: 3)
+        model.reading = sensors.read(findNetworkApp: true)
+        let usage = Sensors.usage()
+        model.reading.topMemory = Sensors.topMemory(usage)
+        model.reading.topCPU = cpu.update(usage, now: Date()).top
+        model.rescore()
         let view = NSHostingView(rootView: PanelView(model: model) {}.background(Color(nsColor: .windowBackgroundColor)))
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
@@ -48,12 +59,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var panel: FloatingPanel!
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "wind", accessibilityDescription: "Tidy")
+        item.button?.imagePosition = .imageLeading
+        item.button?.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         item.button?.target = self
         item.button?.action = #selector(toggle)
 
-        let host = NSHostingController(rootView: PanelView(model: model) { [weak self] in self?.panel.orderOut(nil) })
+        let host = NSHostingController(rootView: PanelView(model: model) { [weak self] in self?.hide() })
         host.sizingOptions = .preferredContentSize
         panel = FloatingPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.contentViewController = host
@@ -67,16 +80,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.place() }
         }
         model.onNew = { [weak self] in self?.show() }
+        model.onScore = { [weak self] h in
+            self?.item.button?.title = " \(h.score)"
+            self?.item.button?.toolTip = "Tidy: \(h.label). \(h.reason)"
+        }
         model.start()
     }
 
-    @objc func toggle() { panel.isVisible ? panel.orderOut(nil) : show() }
+    @objc func toggle() { panel.isVisible ? hide() : show() }
+
+    func hide() {
+        panel.orderOut(nil)
+        model.watching = false
+    }
 
     /// Appears on the screen you're using, above full-screen apps, without taking focus.
     func show() {
         target = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         place()
         panel.orderFrontRegardless()
+        model.watching = true
     }
 
     private var target: NSScreen?

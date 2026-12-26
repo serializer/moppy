@@ -20,12 +20,18 @@ public enum System {
     }
 
     public static func processes() -> [Proc] {
-        run("/bin/ps", ["-U", "\(getuid())", "-xo", "pid=,etime=,command="]).split(separator: "\n").compactMap { line in
-            let f = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
-            guard f.count == 3, let pid = Int32(f[0]) else { return nil }
+        let user = "\(getuid())"
+        var paths: [Int32: String] = [:]
+        for line in run("/bin/ps", ["-U", user, "-xo", "pid=,comm="]).split(separator: "\n") {
+            let f = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            if f.count == 2, let pid = Int32(f[0]) { paths[pid] = f[1].trimmingCharacters(in: .whitespaces) }
+        }
+        return run("/bin/ps", ["-U", user, "-xo", "pid=,ppid=,etime=,command="]).split(separator: "\n").compactMap { line in
+            let f = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
+            guard f.count == 4, let pid = Int32(f[0]), let parent = Int32(f[1]), let path = paths[pid] else { return nil }
             let (mem, cpu) = usage(pid)
-            return Proc(pid: pid, age: parseElapsed(String(f[1])), cpu: cpu, memory: mem,
-                        command: f[2].trimmingCharacters(in: .whitespaces))
+            return Proc(pid: pid, parent: parent, age: parseElapsed(String(f[2])), cpu: cpu, memory: mem,
+                        command: f[3].trimmingCharacters(in: .whitespaces), path: path)
         }
     }
 
@@ -41,6 +47,28 @@ public enum System {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
         }
         return ok == 0 ? (info.ri_phys_footprint, Double(info.ri_user_time + info.ri_system_time) * tick) : (0, 0)
+    }
+
+    public static func services() -> Set<Int32> {
+        Set(run("/bin/launchctl", ["list"]).split(separator: "\n").compactMap { Int32($0.prefix { $0.isNumber }) })
+    }
+
+    /// Stops a leftover's processes, but only if each group is still detached and unmanaged.
+    public static func stop(_ l: Leftover) -> Int {
+        let services = services()
+        // An empty list means launchctl failed, and then nothing can be told apart from a service.
+        guard !services.isEmpty else { return 0 }
+        let now = Dictionary(processes().map { ($0.pid, $0) }, uniquingKeysWith: { $1 })
+        let roots = l.pids.filter { pid in
+            guard let p = now[pid] else { return false }
+            return p.parent == 1 && p.label == l.name && p.age >= Limits.leftoverAge && !p.isSystem && !services.contains(pid)
+        }
+        let targets = l.pids.filter { pid in
+            var p = now[pid]
+            while let q = p { if roots.contains(q.pid) { return true }; p = now[q.parent] }
+            return false
+        }
+        return targets.filter { kill($0, SIGTERM) == 0 }.count
     }
 
     public static func swapUsed() -> UInt64 {
