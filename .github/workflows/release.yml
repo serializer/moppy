@@ -37,11 +37,24 @@ jobs:
           cd "$(brew --repository serializer/tap)"
           sed -i '' -E "s#^  url \".*\"#  url \"$url\"#; s#^  sha256 \".*\"#  sha256 \"$sha\"#" Formula/moppy.rb
           git diff
-      - name: Install it and run its test
+      - name: Build it, run its test and pack the bottles
         run: |
-          brew install serializer/tap/moppy
+          brew install --build-bottle serializer/tap/moppy
           brew test serializer/tap/moppy
           brew list --versions moppy | grep -F "${TAG#v}"
+          ./bottle.sh "$RUNNER_TEMP/bottles" "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Moppy ${TAG#v}"
+          gh release upload "$TAG" "$RUNNER_TEMP"/bottles/*.tar.gz -R "$GITHUB_REPOSITORY" --clobber
+      - name: Install it the way people will, without building
+        run: |
+          brew uninstall moppy
+          brew install serializer/tap/moppy
+          brew info --json=v2 serializer/tap/moppy | jq -e '.formulae[0].installed[0].poured_from_bottle'
+          brew test serializer/tap/moppy
       - name: Update the tap
         env:
           TAP_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
@@ -55,7 +68,3 @@ jobs:
           git diff --quiet && { echo "The tap already has this version."; exit 0; }
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -am "Moppy ${TAG#v}"
           git push git@github.com:serializer/homebrew-tap.git HEAD:main
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Moppy ${TAG#v}"

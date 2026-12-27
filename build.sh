@@ -1,16 +1,17 @@
 #!/bin/zsh
 # Builds Moppy and installs it in ~/Applications, or in the folder given. Extra arguments go to `swift build`.
-VERSION=0.1.5
+VERSION=0.1.6
 set -e
 cd "${0:a:h}"
 TO=${1:-~/Applications}
 swift build -c release ${@:2}
+BIN=$(swift build -c release ${@:2} --show-bin-path)
 A=dist/Moppy.app
 # Keeps this copy out of Spotlight, so only the installed one is found.
 mkdir -p dist; touch dist/.metadata_never_index
 mkdir -p $A/Contents/MacOS $A/Contents/Resources $TO
-cp .build/release/Moppy $A/Contents/MacOS/Moppy
-.build/release/Moppy --iconset dist/Moppy.iconset
+cp $BIN/Moppy $A/Contents/MacOS/Moppy
+$BIN/Moppy --iconset dist/Moppy.iconset
 iconutil -c icns dist/Moppy.iconset -o $A/Contents/Resources/Moppy.icns
 cat > $A/Contents/Info.plist <<P
 <?xml version="1.0" encoding="UTF-8"?>

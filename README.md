@@ -132,14 +132,14 @@ Agents can clean up only items Moppy has found, not any process they name, and n
 
 ## Install
 
-You need macOS 14 or later and Xcode. [Mole](https://github.com/tw93/Mole) is optional: only clearing caches and browsing your disk use it.
+You need macOS 14 or later. [Mole](https://github.com/tw93/Mole) is optional: only clearing caches and browsing your disk use it.
 
 ```sh
 brew install serializer/tap/moppy
 moppy
 ```
 
-Homebrew builds it on your Mac. `moppy` opens the app. To build it yourself instead:
+Homebrew downloads it ready to run. `moppy` opens the app. To build it yourself instead, you need Xcode:
 
 ```sh
 git clone https://github.com/serializer/moppy
@@ -192,7 +192,7 @@ To release a version, change `VERSION` in `build.sh`, commit it, and push a matc
 git tag v0.2.0 && git push origin main v0.2.0
 ```
 
-GitHub then runs the tests, checks that the new version installs with Homebrew, updates the tap and publishes the release.
+GitHub then runs the tests, builds the app, publishes the release, checks that it installs with Homebrew and updates the tap.
 
 ## License
 
