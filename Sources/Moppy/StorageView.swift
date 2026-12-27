@@ -36,9 +36,8 @@ struct StorageList: View {
             }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 ForEach(Array(StorageModel.Tool.allCases.enumerated()), id: \.element) { n, t in
-                    let locked = t.needsMole && !storage.hasMole
                     Button { storage.open(t) } label: {
-                        Tile(dimmed: locked) { hovering in
+                        Tile { hovering in
                             HStack(alignment: .top, spacing: 12) {
                                 Image(systemName: t.symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(Tone.good.color).symbolEffect(.bounce, value: hovering).frame(width: 24, height: 22)
                                 VStack(alignment: .leading, spacing: 3) {
@@ -50,7 +49,7 @@ struct StorageList: View {
                             }
                         }
                     }
-                    .buttonStyle(.plain).disabled(locked).rise(n + 3)
+                    .buttonStyle(.plain).rise(n + 3)
                 }
             }
             mole.padding(.top, 18)
@@ -59,22 +58,17 @@ struct StorageList: View {
 
     private var mole: some View {
         HStack(alignment: .center, spacing: 8) {
-            Text(storage.setupFailed ? "Homebrew couldn't finish. Check your connection and try again."
-                 : storage.settingUp ? "Homebrew is working. This can take a minute."
-                 : storage.hasMole ? "Caches and disk browsing use Mole, a separate open-source tool."
-                 : Mole.hasHomebrew ? "Clearing caches and browsing your disk need Mole, a free open-source tool."
-                 : "Clearing caches and browsing your disk need Mole, which installs with Homebrew.")
+            Text(storage.updateFailed ? "Homebrew couldn't finish. Check your connection and try again."
+                 : storage.updating ? "Homebrew is working. This can take a minute."
+                 : "Caches and disk browsing use Mole, a separate open-source tool." + (storage.hasMole ? "" : " Moppy installs it when you first open them."))
                 .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button { explaining = true } label: { Image(systemName: "info.circle").font(.system(size: 13)) }
                 .buttonStyle(IconButtonStyle()).help("What's Mole?").accessibilityLabel("What's Mole?")
                 .popover(isPresented: $explaining, arrowEdge: .bottom) { about(.mole) }
             Spacer(minLength: 0)
-            if storage.settingUp { ProgressView().controlSize(.small) }
-            else if !storage.hasMole {
-                if Mole.hasHomebrew { Button("Install Mole") { storage.setUpMole(update: false) { _ in model.scan() } }.buttonStyle(PillStyle(kind: .primary)) }
-                else { Button("Get Homebrew") { NSWorkspace.shared.open(URL(string: "https://brew.sh")!) }.buttonStyle(PillStyle(kind: .primary)) }
-            } else if let u = model.updates.first(where: { $0.formula == "mole" }) {
-                Button("Update to \(u.version)") { storage.setUpMole(update: true) { if $0 { model.updates = [] } } }.buttonStyle(PillStyle(kind: .quiet))
+            if storage.updating { ProgressView().controlSize(.small) }
+            else if storage.hasMole, let u = model.updates.first(where: { $0.formula == "mole" }) {
+                Button("Update to \(u.version)") { storage.updateMole { if $0 { model.updates = [] } } }.buttonStyle(PillStyle(kind: .quiet))
             }
         }
     }
@@ -133,7 +127,10 @@ struct StorageList: View {
             icon
             Text(message).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
             Spacer()
-            Button("Scan again") { storage.scan() }.buttonStyle(PillStyle(kind: .quiet))
+            if !storage.hasMole, !Mole.hasHomebrew, storage.tool?.needsMole == true {
+                Button("Get Homebrew") { NSWorkspace.shared.open(URL(string: "https://brew.sh")!) }.buttonStyle(PillStyle(kind: .primary))
+            }
+            Button(storage.tool?.needsMole == true && !storage.hasMole ? "Try again" : "Scan again") { storage.scan() }.buttonStyle(PillStyle(kind: .quiet))
         }
         .padding(.vertical, 12)
     }

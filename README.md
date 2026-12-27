@@ -80,7 +80,7 @@ The panel starts small, with your score and how many things need a look. Click i
 
 To turn off the automatic part, use the **Clean up automatically** switch in the panel. Automations then ask first too.
 
-Moppy makes one network request a day, and only if Mole is installed: it asks Homebrew's public catalogue for the latest version. It needs no privacy permissions, except for the two features you turn on yourself: Chrome tabs and worktrees.
+Moppy makes one network request a day, to check for updates to Mole: it asks Homebrew's public catalogue for the latest version. It needs no privacy permissions, except for the two features you turn on yourself: Chrome tabs and worktrees.
 
 ## Automations
 
@@ -105,7 +105,7 @@ The Storage page in Settings clears caches and logs, removes old installers, bui
 - Caches are deleted for good. Items you untick are kept, now and next time.
 - Build output is listed only if git ignores it and the project hasn't been used for two weeks.
 
-Clearing caches and browsing your disk use [Mole](https://github.com/tw93/Mole), a separate open-source program under GPL-3.0. Moppy can install it with Homebrew. It runs Mole without including or changing its code, and isn't connected with the Mole project.
+Clearing caches and browsing your disk use [Mole](https://github.com/tw93/Mole), a separate open-source program under GPL-3.0. Homebrew installs it along with Moppy, or on Intel and macOS 14, when you first open one of those pages. Moppy runs Mole without including or changing its code, and isn't connected with the Mole project.
 
 ## Use it from a coding agent
 
@@ -132,7 +132,7 @@ Agents can clean up only items Moppy has found, not any process they name, and n
 
 ## Install
 
-You need macOS 14 or later. [Mole](https://github.com/tw93/Mole) is optional: only clearing caches and browsing your disk use it.
+You need macOS 14 or later. [Mole](https://github.com/tw93/Mole), which clears caches and browses your disk, is installed for you.
 
 ```sh
 brew install serializer/tap/moppy

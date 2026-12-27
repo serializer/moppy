@@ -17,10 +17,9 @@ extension View {
     func rise(_ n: Int) -> some View { modifier(Rise(n: n)) }
 }
 
-/// A surface that lifts a little under the pointer.
+/// A surface that lifts a little under the pointer. It must not handle taps itself, or a button around it never gets them.
 struct Tile<Content: View>: View {
     var dimmed = false
-    var action: (() -> Void)?
     @ViewBuilder var content: (Bool) -> Content
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var still
@@ -34,7 +33,6 @@ struct Tile<Content: View>: View {
             .offset(y: hovering && !still ? -2 : 0)
             .contentShape(shape)
             .onHover { hovering = $0 }
-            .onTapGesture { action?() }
             .animation(.spring(duration: 0.3, bounce: 0.25), value: hovering)
             .animation(.easeOut(duration: 0.25), value: dimmed)
     }

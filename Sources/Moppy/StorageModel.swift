@@ -54,8 +54,8 @@ final class StorageModel: ObservableObject {
     @Published var usage: [Mole.Entry] = []
     @Published var trail: [(name: String, path: String?)] = []
     @Published var hasMole = Mole.isInstalled
-    @Published var settingUp = false
-    @Published var setupFailed = false
+    @Published var updating = false
+    @Published var updateFailed = false
     var projectsFolder: () -> String? = { nil }
     var chooseProjects: () -> Void = {}
     /// The app keeps track of worktrees itself, so this page asks it.
@@ -91,6 +91,7 @@ final class StorageModel: ObservableObject {
 
     func scan() {
         guard let tool else { return }
+        if tool.needsMole, !Mole.isInstalled { return installMole() }
         switch tool {
         case .caches:
             work("Looking for files to clear. This takes about a minute, and macOS may ask for access to some folders.", { Mole.preview($0) }) { found in
@@ -177,11 +178,21 @@ final class StorageModel: ObservableObject {
         }
     }
 
-    func setUpMole(update: Bool, then finish: @escaping (Bool) -> Void) {
-        settingUp = true; setupFailed = false
+    /// Homebrew usually installs Mole along with Moppy. This is for Intel, macOS 14, copies built from source, and if Mole was removed.
+    private func installMole() {
+        hasMole = false
+        guard Mole.hasHomebrew else { phase = .failed("This needs Mole, a free tool that installs with Homebrew. Get Homebrew first, then try again."); return }
+        work("Installing Mole, the free tool this page uses. This can take a minute, and happens only once.", { Mole.install($0) }) { ok in
+            self.hasMole = ok
+            if ok { self.scan() } else { self.phase = .failed("Homebrew couldn't install Mole. Check your connection and try again.") }
+        }
+    }
+
+    func updateMole(then finish: @escaping (Bool) -> Void) {
+        updating = true; updateFailed = false
         Task {
-            let ok = await Task.detached { update ? Mole.update(Job()) : Mole.install(Job()) }.value
-            settingUp = false; setupFailed = !ok; hasMole = Mole.isInstalled
+            let ok = await Task.detached { Mole.update(Job()) }.value
+            updating = false; updateFailed = !ok; hasMole = Mole.isInstalled
             finish(ok)
         }
     }

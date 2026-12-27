@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onDrafts = { [weak self] in self?.openSettings(.rules) }
         model.onStorage = { [weak self] in
             self?.openSettings(.storage)
-            if Mole.isInstalled { self?.model.storage.open(.caches) }
+            self?.model.storage.open(.caches)
         }
         model.onWorktrees = { [weak self] in
             self?.openSettings(.storage)
