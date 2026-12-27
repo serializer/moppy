@@ -20,6 +20,9 @@ final class StopTests: XCTestCase {
         XCTAssertEqual(Stopper.stop(first: [p.processIdentifier], force: false, patience: 0.6), .refused)
         XCTAssertTrue(p.isRunning)
         XCTAssertEqual(Stopper.stop(first: [p.processIdentifier], force: true, patience: 0.3), .stopped(1))
+        // Process hears about the exit a moment after it happens.
+        let limit = Date() + 5
+        while p.isRunning, Date() < limit { Thread.sleep(forTimeInterval: 0.02) }
         XCTAssertFalse(p.isRunning)
         XCTAssertEqual(Stopper.stop(first: [p.processIdentifier], force: true), .changed)
     }
